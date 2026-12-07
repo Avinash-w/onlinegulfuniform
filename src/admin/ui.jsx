@@ -83,9 +83,9 @@ export function Table({ head, children, empty = 'Nothing here yet.', fit = false
       >
         <thead>
           <tr className="border-b border-[#CBC8C1] text-left">
-            {head.map((h) => (
+            {head.map((h, index) => (
               <th
-                key={h.key ?? h}
+                key={h.key ?? `column-${index}`}
                 className={`whitespace-nowrap px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider2 text-graphite sm:px-4 ${
                   h.align === 'right' ? 'text-right' : ''
                 }`}
@@ -205,7 +205,7 @@ export function Pagination({ page = 1, total = 0, pageSize = 12, onChange, class
   )
 }
 
-export function Field({ label, hint, children }) {
+export function Field({ label, hint, error, children }) {
   return (
     <label className="block">
       <span className="mb-1.5 flex flex-wrap items-baseline gap-1.5 text-[11.5px] font-bold uppercase tracking-normal text-[#1A1918]">
@@ -217,6 +217,11 @@ export function Field({ label, hint, children }) {
         )}
       </span>
       {children}
+      {error && (
+        <span className="mt-1 block text-[11px] font-medium text-[#D92D20]" role="alert">
+          {error}
+        </span>
+      )}
     </label>
   )
 }

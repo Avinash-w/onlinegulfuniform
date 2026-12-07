@@ -1,17 +1,17 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 
-const SITE_URL = 'https://evaranest.braintechtools.xyz'
-const SITE_NAME = 'EvaraNest'
-const DEFAULT_TITLE = 'EvaraNest — Luxury Handmade Candles, Wax Melts & Home Fragrance'
+const SITE_URL = 'https://onlinegulfuniform.com'
+const SITE_NAME = 'Online Gulf Uniform'
+const DEFAULT_TITLE = 'Online Gulf Uniform | School Uniforms, Workwear & Safety Uniforms'
 const DEFAULT_DESC =
-  'Shop handcrafted scented soy wax candles, aesthetic decorative candles, wax melts, aroma diffusers, and personalised luxury gift hampers from EvaraNest. Hand-poured in small batches in India.'
+  'Shop school uniforms, PE kits, corporate apparel and industrial workwear from Online Gulf Uniform. Browse quality uniform essentials for schools, teams and businesses.'
 const DEFAULT_KEYWORDS =
-  'luxury handmade candles, scented candles India, soy wax candles, aesthetic jar candles, decorative candles, aroma wax melts, reed diffusers, home fragrance, custom wedding candle favours, corporate gift hampers, hand poured candles'
-const DEFAULT_IMAGE = `${SITE_URL}/logo/evaranest-logo.png`
+  'school uniforms, boys school uniforms, girls school uniforms, PE uniforms, corporate uniforms, industrial workwear, safety coveralls, online gulf uniform'
+const DEFAULT_IMAGE = `${SITE_URL}/logo/online-gulf-uniform-logo.jpg`
 
 /**
- * Powerful Dynamic SEO component for EvaraNest
+ * Powerful Dynamic SEO component for Online Gulf Uniform
  * Injects Title, Meta Description, Keywords, Canonical, OpenGraph, Twitter Cards, and Schema.org JSON-LD
  */
 export default function Seo({
@@ -28,7 +28,7 @@ export default function Seo({
   const currentPath = location.pathname
 
   const fullTitle = title
-    ? `${title} | ${SITE_NAME} — Luxury Handmade Candles`
+    ? `${title} | ${SITE_NAME}`
     : DEFAULT_TITLE
   const metaDesc = description || DEFAULT_DESC
   const metaKeywords = Array.isArray(keywords)
@@ -70,7 +70,7 @@ export default function Seo({
         ? 'noindex, nofollow'
         : 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
     )
-    setMeta('name', 'author', 'EvaraNest Lifestyle')
+    setMeta('name', 'author', SITE_NAME)
 
     // 3. Canonical Link
     let linkCanonical = document.querySelector('link[rel="canonical"]')

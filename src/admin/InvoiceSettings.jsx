@@ -53,8 +53,8 @@ export default function InvoiceSettings() {
   const savedSettings = invoiceSettings(state)
 
   const [form, setForm] = useState({
-    companyName: savedSettings.companyName || 'EvaraNest Lifestyle Pvt. Ltd.',
-    brandName: savedSettings.brandName || 'EvaraNest',
+    companyName: savedSettings.companyName || 'Online Gulf Uniform',
+    brandName: savedSettings.brandName || 'Online Gulf Uniform',
     tagline: savedSettings.tagline || 'Handmade Luxury Candles & Artisanal Fragrances',
     logo: savedSettings.logo || '/logo/evaranest-logo.png',
     gstin: savedSettings.gstin || '07AAAAA0000A1Z5',
@@ -86,25 +86,25 @@ export default function InvoiceSettings() {
 
     // Bank Details & QR
     bankName: savedSettings.bankName || 'HDFC Bank Ltd.',
-    accountHolder: savedSettings.accountHolder || 'EvaraNest Lifestyle Pvt. Ltd.',
+    accountHolder: savedSettings.accountHolder || 'Online Gulf Uniform',
     accountNumber: savedSettings.accountNumber || '50200012345678',
     ifscCode: savedSettings.ifscCode || 'HDFC0001234',
     branch: savedSettings.branch || 'Okhla Phase-III, New Delhi',
     upiId: savedSettings.upiId || 'evaranest@hdfcbank',
-    upiPayeeName: savedSettings.upiPayeeName || 'EvaraNest Lifestyle',
+    upiPayeeName: savedSettings.upiPayeeName || 'Online Gulf Uniform Lifestyle',
     qrCodeType: savedSettings.qrCodeType || 'auto', // 'auto' | 'custom'
     qrCodeUrl: savedSettings.qrCodeUrl || '',
     showQrCode: savedSettings.showQrCode !== false,
 
     // Authorized Signatory
     authorizedSignatoryName: savedSettings.authorizedSignatoryName || 'Authorized Signatory',
-    authorizedSignatoryTitle: savedSettings.authorizedSignatoryTitle || 'For EvaraNest Lifestyle Pvt. Ltd.',
+    authorizedSignatoryTitle: savedSettings.authorizedSignatoryTitle || 'For Online Gulf Uniform',
     signatureUrl: savedSettings.signatureUrl || '',
 
     // Notes & Terms
     invoiceNotes:
       savedSettings.invoiceNotes ||
-      'Thank you for shopping with EvaraNest! We hope our artisanal fragrances bring warmth and calm to your home.',
+      'Thank you for shopping with Online Gulf Uniform! We hope our artisanal fragrances bring warmth and calm to your home.',
     termsAndConditions:
       savedSettings.termsAndConditions ||
       '1. Goods once sold are covered under our 7-day return policy as per terms.\n2. All disputes are subject to New Delhi jurisdiction only.\n3. This is a computer-generated tax invoice and requires no physical signature.',
@@ -286,14 +286,14 @@ export default function InvoiceSettings() {
                 <Input
                   value={form.companyName}
                   onChange={(e) => updateField('companyName', e.target.value)}
-                  placeholder="e.g. EvaraNest Lifestyle Pvt. Ltd."
+                  placeholder="e.g. Online Gulf Uniform"
                 />
               </Field>
               <Field label="Brand / Trade Name">
                 <Input
                   value={form.brandName}
                   onChange={(e) => updateField('brandName', e.target.value)}
-                  placeholder="e.g. EvaraNest"
+                  placeholder="e.g. Online Gulf Uniform"
                 />
               </Field>
               <Field label="Company Tagline / Subtitle">
@@ -554,7 +554,7 @@ export default function InvoiceSettings() {
                 <Input
                   value={form.accountHolder}
                   onChange={(e) => updateField('accountHolder', e.target.value)}
-                  placeholder="e.g. EvaraNest Lifestyle Pvt. Ltd."
+                  placeholder="e.g. Online Gulf Uniform"
                 />
               </Field>
               <Field label="Bank Account Number">
@@ -653,7 +653,7 @@ export default function InvoiceSettings() {
                   <Input
                     value={form.upiPayeeName}
                     onChange={(e) => updateField('upiPayeeName', e.target.value)}
-                    placeholder="e.g. EvaraNest Lifestyle"
+                    placeholder="e.g. Online Gulf Uniform Lifestyle"
                   />
                   <p className="mt-1 text-[11px] text-gray-500">
                     Displayed on the customer's UPI app (Google Pay, PhonePe, Paytm, BHIM) when scanned.
@@ -706,7 +706,7 @@ export default function InvoiceSettings() {
                   ) : form.upiId ? (
                     <img
                       src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&margin=8&data=${encodeURIComponent(
-                        `upi://pay?pa=${form.upiId}&pn=${encodeURIComponent(form.upiPayeeName || form.companyName || 'EvaraNest')}&cu=INR`
+                        `upi://pay?pa=${form.upiId}&pn=${encodeURIComponent(form.upiPayeeName || form.companyName || 'Online Gulf Uniform')}&cu=INR`
                       )}`}
                       alt="UPI QR Code"
                       className="w-36 h-36 object-contain rounded"
@@ -719,7 +719,7 @@ export default function InvoiceSettings() {
                 </div>
 
                 <p className="mt-2 text-[11px] font-bold text-gray-900">
-                  {form.upiPayeeName || form.companyName || 'EvaraNest'}
+                  {form.upiPayeeName || form.companyName || 'Online Gulf Uniform'}
                 </p>
                 <p className="text-[10px] font-mono text-[#4849E8] font-semibold">
                   {form.upiId || 'Enter UPI ID above'}
@@ -749,7 +749,7 @@ export default function InvoiceSettings() {
                 <Input
                   value={form.authorizedSignatoryTitle}
                   onChange={(e) => updateField('authorizedSignatoryTitle', e.target.value)}
-                  placeholder="e.g. For EvaraNest Lifestyle Pvt. Ltd."
+                  placeholder="e.g. For Online Gulf Uniform"
                 />
               </Field>
             </div>
@@ -812,7 +812,7 @@ export default function InvoiceSettings() {
                 <Input
                   value={form.invoiceNotes}
                   onChange={(e) => updateField('invoiceNotes', e.target.value)}
-                  placeholder="e.g. Thank you for shopping with EvaraNest!"
+                  placeholder="e.g. Thank you for shopping with Online Gulf Uniform!"
                 />
               </Field>
 

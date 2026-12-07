@@ -11,6 +11,8 @@
 // app looks correct whether or not you've run the fetch script.
 // ---------------------------------------------------------------------------
 
+import { apiBase } from './api.js'
+
 /** Turn a CDN url into a deterministic, filesystem-safe local filename. */
 export function localName(url) {
   try {
@@ -26,6 +28,15 @@ export function localName(url) {
 
 /** Local /public path for a given CDN url. */
 export function localPath(url) {
+  try {
+    const { pathname, search } = new URL(url)
+    const uploadPath = pathname.match(/\/api\/uploads\/[^/]+$/)
+    if (uploadPath) {
+      return `${apiBase()}${uploadPath[0].replace(/^\/api/, '')}${search}`
+    }
+  } catch {
+    // Fall through to the local CDN image path.
+  }
   return `/images/${localName(url)}`
 }
 

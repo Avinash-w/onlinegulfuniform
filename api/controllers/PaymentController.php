@@ -11,6 +11,102 @@ require_once __DIR__ . '/OrderController.php';
 
 class PaymentController
 {
+    public static function verifyStripeIntent(string $paymentIntentId, int $expectedAmount): bool
+    {
+        if (!preg_match('/^pi_[a-zA-Z0-9]+$/', $paymentIntentId) || $expectedAmount < 50) {
+            return false;
+        }
+
+        $localConfigPath = __DIR__ . '/../config/stripe.local.php';
+        $localConfig = is_file($localConfigPath) ? require $localConfigPath : [];
+        $secretKey = trim((string) ($localConfig['secret_key'] ?? ''));
+        if (!str_starts_with($secretKey, 'sk_test_') || !function_exists('curl_init')) {
+            return false;
+        }
+
+        $curl = curl_init('https://api.stripe.com/v1/payment_intents/' . rawurlencode($paymentIntentId));
+        curl_setopt_array($curl, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_USERPWD => $secretKey . ':',
+            CURLOPT_HTTPAUTH => CURLAUTH_BASIC,
+            CURLOPT_TIMEOUT => 20,
+        ]);
+        $raw = curl_exec($curl);
+        $httpStatus = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        curl_close($curl);
+
+        if ($raw === false || $httpStatus !== 200) {
+            return false;
+        }
+
+        $intent = json_decode($raw, true);
+        return ($intent['status'] ?? '') === 'succeeded'
+            && (int) ($intent['amount'] ?? 0) === $expectedAmount
+            && strtolower((string) ($intent['currency'] ?? '')) === 'aed';
+    }
+
+    public static function createStripeIntent(): void
+    {
+        $body = request_json();
+        $amount = (int) ($body['amountAed'] ?? 0); // smallest currency unit (fils)
+        $currency = strtolower(trim((string) ($body['currency'] ?? 'aed')));
+        if ($amount < 50 || $currency !== 'aed') {
+            Response::validation(['amountAed' => 'Enter a valid AED payment amount.']);
+        }
+
+        $localConfigPath = __DIR__ . '/../config/stripe.local.php';
+        $localConfig = is_file($localConfigPath) ? require $localConfigPath : [];
+        $secretKey = trim((string) ($localConfig['secret_key'] ?? ''));
+        if (!str_starts_with($secretKey, 'sk_test_')) {
+            Response::error('Stripe test secret key is not configured on the server.', 503);
+        }
+        if (!function_exists('curl_init')) {
+            Response::error('Stripe payments require the PHP cURL extension.', 503);
+        }
+
+        $fields = [
+            'amount' => $amount,
+            'currency' => $currency,
+            'automatic_payment_methods[enabled]' => 'true',
+            'description' => trim((string) ($body['description'] ?? 'Online Gulf Uniform order')),
+        ];
+        $curl = curl_init('https://api.stripe.com/v1/payment_intents');
+        curl_setopt_array($curl, [
+            CURLOPT_POST => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_USERPWD => $secretKey . ':',
+            CURLOPT_HTTPAUTH => CURLAUTH_BASIC,
+            CURLOPT_POSTFIELDS => http_build_query($fields),
+            CURLOPT_HTTPHEADER => ['Content-Type: application/x-www-form-urlencoded'],
+            CURLOPT_TIMEOUT => 20,
+        ]);
+        $raw = curl_exec($curl);
+        $httpStatus = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($curl);
+        curl_close($curl);
+
+        if ($raw === false) {
+            error_log('[Stripe] PaymentIntent request failed: ' . $curlError);
+            Response::error('Unable to connect to Stripe. Please try again.', 502);
+        }
+        $stripeResponse = json_decode($raw, true);
+        if ($httpStatus < 200 || $httpStatus >= 300 || empty($stripeResponse['client_secret'])) {
+            if ($httpStatus === 401) {
+                Response::error(
+                    'Stripe rejected the configured server test key. Update api/config/stripe.local.php with a valid test secret from the same Stripe account as the publishable key.',
+                    503
+                );
+            }
+            $message = $stripeResponse['error']['message'] ?? 'Stripe could not create the payment.';
+            Response::error($message, $httpStatus >= 400 && $httpStatus < 500 ? 422 : 502);
+        }
+
+        Response::ok([
+            'clientSecret' => $stripeResponse['client_secret'],
+            'paymentIntentId' => $stripeResponse['id'] ?? null,
+        ]);
+    }
+
     public static function update(array $params): void
     {
         Auth::requireAdmin();

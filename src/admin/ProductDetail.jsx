@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Img from '../components/Img'
 import { useCart } from '../context/CartContext.jsx'
-import { apiDelete, apiPatch, apiPost } from '../lib/api.js'
+import { apiGet, apiPost } from '../lib/api.js'
 import { useStore, inr } from '../store/StoreContext.jsx'
 import { productByHandle, variantsOf } from '../store/selectors.js'
 import {
@@ -18,8 +18,25 @@ export default function ProductDetail() {
   const variants = variantsOf(state, handle)
   const [adding, setAdding] = useState(false)
   const [addingBusy, setAddingBusy] = useState(false)
+  const [addError, setAddError] = useState('')
   const [deletingVariant, setDeletingVariant] = useState(null)
   const [deletingBusy, setDeletingBusy] = useState(false)
+
+  const refreshProduct = async (targetHandle) => {
+    try {
+      const json = await apiGet(`/products/${encodeURIComponent(targetHandle)}?include_deleted=1`)
+      const p = json.data?.product
+      const vs = json.data?.variants ?? p?._variants
+      if (p) {
+        dispatch({ type: 'product/update', handle: targetHandle, patch: p, fromApi: true })
+      }
+      if (Array.isArray(vs)) {
+        dispatch({ type: 'catalog/replaceProductVariants', productHandle: targetHandle, variants: vs })
+      }
+    } catch {
+      // Keep store state if refresh fails
+    }
+  }
 
   if (!state.catalogReady) {
     return (
@@ -46,13 +63,20 @@ export default function ProductDetail() {
   const addVariant = async (variant) => {
     if (addingBusy) return
     setAddingBusy(true)
+    setAddError('')
     try {
       const json = await apiPost('/variants', { variant }, { auth: true })
-      dispatch({ type: 'catalog/setVariant', variant: json.data.variant })
+      if (json.data?.variant) {
+        dispatch({ type: 'catalog/setVariant', variant: json.data.variant })
+      }
+      await refreshProduct(product.handle)
       notify(json.message || 'Variant created successfully.')
       setAdding(false)
     } catch (err) {
-      notify(err.message || 'Unable to create variant.')
+      const msg = err?.errors
+        ? Object.values(err.errors).join(' · ')
+        : (err?.message || 'Unable to create variant.')
+      setAddError(msg)
     } finally {
       setAddingBusy(false)
     }
@@ -63,8 +87,13 @@ export default function ProductDetail() {
     const v = deletingVariant
     setDeletingBusy(true)
     try {
-      const json = await apiDelete(`/variants/${encodeURIComponent(v.id)}`, { auth: true })
+      const json = await apiPost(
+        '/variants/delete',
+        { id: v.id, productHandle: product.handle },
+        { auth: true }
+      )
       dispatch({ type: 'catalog/removeVariant', id: v.id })
+      await refreshProduct(product.handle)
       notify(json.message || 'Variant deleted successfully.')
       setDeletingVariant(null)
     } catch (err) {
@@ -82,7 +111,7 @@ export default function ProductDetail() {
         action={
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             <Link
-              to={`/admin/products/${product.handle}/edit`}
+              to={`/admin/products/${encodeURIComponent(product.handle)}/edit`}
               className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#4849E8] px-3.5 py-2 text-[12px] font-semibold text-white shadow-xs hover:bg-[#3839D6] transition-all"
             >
               <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -91,10 +120,10 @@ export default function ProductDetail() {
               </svg>
               <span>Edit product</span>
             </Link>
-            <Link to={`/products/${product.handle}`} className="rounded-lg border border-line px-3.5 py-2 text-center text-[12px] font-semibold hover:bg-chalk transition-colors">
+            <Link to={`/products/${encodeURIComponent(product.handle)}`} className="rounded-lg border border-line px-3.5 py-2 text-center text-[12px] font-semibold hover:bg-chalk transition-colors">
               View on store
             </Link>
-            <Button onClick={() => setAdding(true)} className="w-full sm:w-auto">+ Add variant</Button>
+            <Button onClick={() => { setAddError(''); setAdding(true) }} className="w-full sm:w-auto">+ Add variant</Button>
           </div>
         }
       />
@@ -102,8 +131,8 @@ export default function ProductDetail() {
       <div className="grid gap-4 lg:grid-cols-[240px_1fr]">
         <Card title="Media">
           <div className="grid grid-cols-2 gap-2">
-            {product.images.map((src, i) => (
-              <div key={i} className="aspect-[3/4] overflow-hidden rounded bg-chalk">
+            {(product.images || []).map((src, i) => (
+              <div key={`${src}-${i}`} className="aspect-[3/4] overflow-hidden rounded bg-chalk">
                 <Img src={src} alt="" width={200} className="h-full w-full object-cover" />
               </div>
             ))}
@@ -143,6 +172,7 @@ export default function ProductDetail() {
               <VariantRow
                 key={v.id}
                 v={v}
+                productHandle={product.handle}
                 dispatch={dispatch}
                 notify={notify}
                 isDeleting={deletingBusy && deletingVariant?.id === v.id}
@@ -157,6 +187,7 @@ export default function ProductDetail() {
         <AddVariant
           product={product}
           busy={addingBusy}
+          error={addError}
           onClose={() => !addingBusy && setAdding(false)}
           onAdd={addVariant}
         />
@@ -177,22 +208,44 @@ export default function ProductDetail() {
   )
 }
 
-function VariantRow({ v, dispatch, notify, isDeleting, onDelete }) {
+function VariantRow({ v, productHandle, dispatch, notify, isDeleting, onDelete }) {
   const [price, setPrice] = useState(v.price)
   const [stock, setStock] = useState(v.stock)
   const [busy, setBusy] = useState(null)
+
+  useEffect(() => {
+    setPrice(v.price)
+    setStock(v.stock)
+  }, [v.price, v.stock])
+
   const dirty = Number(price) !== v.price || Number(stock) !== v.stock
 
   const save = async () => {
-    if (busy) return
+    if (busy || !v.id) return
+    const nextPrice = Number(price)
+    const nextStock = Number(stock)
+    if (!Number.isFinite(nextPrice) || nextPrice < 0) {
+      notify('Enter a valid non-negative price.')
+      return
+    }
+    if (!Number.isInteger(nextStock) || nextStock < 0) {
+      notify('Stock must be a whole number of 0 or more.')
+      return
+    }
     setBusy('save')
     try {
-      const json = await apiPatch(
-        `/variants/${encodeURIComponent(v.id)}`,
-        { patch: { price: Number(price), stock: Math.max(0, Number(stock)) } },
+      const json = await apiPost(
+        '/variants/update',
+        {
+          id: v.id,
+          productHandle,
+          patch: { price: nextPrice, stock: nextStock },
+        },
         { auth: true }
       )
-      dispatch({ type: 'catalog/setVariant', variant: json.data.variant })
+      if (json.data?.variant) {
+        dispatch({ type: 'catalog/setVariant', variant: json.data.variant })
+      }
       notify(json.message || 'Variant updated successfully.')
     } catch (err) {
       notify(err.message || 'Unable to save variant.')
@@ -209,6 +262,7 @@ function VariantRow({ v, dispatch, notify, isDeleting, onDelete }) {
       <Td>
         <Input
           type="number"
+          min="0"
           value={price}
           disabled={!!busy || isDeleting}
           onChange={(e) => setPrice(e.target.value)}
@@ -219,6 +273,7 @@ function VariantRow({ v, dispatch, notify, isDeleting, onDelete }) {
         <div className="flex items-center gap-1.5">
           <Input
             type="number"
+            min="0"
             value={stock}
             disabled={!!busy || isDeleting}
             onChange={(e) => setStock(e.target.value)}
@@ -255,23 +310,26 @@ function VariantRow({ v, dispatch, notify, isDeleting, onDelete }) {
   )
 }
 
-function AddVariant({ product, onClose, onAdd, busy }) {
+function AddVariant({ product, onClose, onAdd, busy, error }) {
   const [size, setSize] = useState('')
   const [color, setColor] = useState(product.color ?? '')
+  const [sku, setSku] = useState('')
   const [price, setPrice] = useState(product.price)
   const [stock, setStock] = useState(0)
 
   const submit = () => {
-    const id = `${product.handle}::${size.toLowerCase().replace(/\s+/g, '-') || 'one-size'}`
+    const cleanSize = size.trim() || 'One size'
+    const cleanSku =
+      sku.trim() ||
+      `${(product.sku || product.handle).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) || 'SKU'}-${cleanSize.toUpperCase().replace(/[^A-Z0-9]/g, '') || 'OS'}`
     onAdd({
-      id,
       productHandle: product.handle,
-      size: size || 'One size',
-      color: color || '—',
-      sku: `${product.handle.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10)}-${(size || 'OS').toUpperCase()}`,
-      price: Number(price),
-      compareAt: product.compareAt,
-      stock: Math.max(0, Number(stock)),
+      size: cleanSize,
+      color: color.trim() || '—',
+      sku: cleanSku,
+      price: Math.max(0, Number(price) || 0),
+      compareAt: product.compareAt ?? null,
+      stock: Math.max(0, Number(stock) || 0),
       lowStockAt: 8,
     })
   }
@@ -279,11 +337,17 @@ function AddVariant({ product, onClose, onAdd, busy }) {
   return (
     <Modal open onClose={onClose} title="Add variant">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Size / Weight" hint="Blank = One size"><Input value={size} onChange={(e) => setSize(e.target.value)} placeholder="e.g. 220g" disabled={busy} /></Field>
+        <Field label="Size / Weight" hint="Blank = One size"><Input value={size} onChange={(e) => setSize(e.target.value)} placeholder="e.g. 28, M, 220g" disabled={busy} /></Field>
         <Field label="Colour"><Input value={color} onChange={(e) => setColor(e.target.value)} disabled={busy} /></Field>
-        <Field label="Price (₹)"><Input type="number" value={price} onChange={(e) => setPrice(e.target.value)} disabled={busy} /></Field>
-        <Field label="Opening stock"><Input type="number" value={stock} onChange={(e) => setStock(e.target.value)} disabled={busy} /></Field>
+        <Field label="SKU" hint="Leave blank to auto-generate"><Input value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Auto" disabled={busy} /></Field>
+        <Field label="Price (AED)"><Input type="number" min="0" value={price} onChange={(e) => setPrice(e.target.value)} disabled={busy} /></Field>
+        <Field label="Opening stock"><Input type="number" min="0" value={stock} onChange={(e) => setStock(e.target.value)} disabled={busy} /></Field>
       </div>
+      {error && (
+        <p className="mt-3 rounded-lg bg-[#FDE8E8] px-3 py-2 text-[12px] font-medium text-sale" role="alert">
+          {error}
+        </p>
+      )}
       <div className="mt-6 flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
         <Button onClick={submit} loading={busy} loadingText="Creating...">Add variant</Button>

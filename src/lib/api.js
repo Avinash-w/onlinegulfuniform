@@ -115,37 +115,63 @@ export async function api(path, opts = {}) {
     if (token) headers.Authorization = `Bearer ${token}`
   }
 
-  let res
+  const controller = new AbortController()
+  let timedOut = false
+  const timeoutId = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, 15000)
+  const abortFromCaller = () => controller.abort()
+  if (signal) {
+    if (signal.aborted) controller.abort()
+    else signal.addEventListener('abort', abortFromCaller, { once: true })
+  }
+
   try {
-    res = await fetch(`${apiBase()}${path.startsWith('/') ? path : `/${path}`}`, {
+    const res = await fetch(`${apiBase()}${path.startsWith('/') ? path : `/${path}`}`, {
       method,
       headers,
       credentials: 'include',
       body: formData ? formData : body !== undefined ? JSON.stringify(body) : undefined,
-      signal,
+      signal: controller.signal,
     })
-  } catch {
-    throw new ApiError('Network error. Please check your connection and try again.', { status: 0 })
+    const json = await parseBody(res)
+
+    if (!res.ok || json === null || json?.success === false) {
+      if (json === null && res.ok) {
+        throw new ApiError('Local mode — API server unavailable.', { status: 0 })
+      }
+      const message =
+        json?.message ||
+        (res.status === 401
+          ? 'Please sign in again.'
+          : res.status >= 500
+            ? 'Something went wrong. Please try again.'
+            : 'Request failed.')
+      throw new ApiError(message, {
+        status: res.status,
+        errors: json?.errors ?? null,
+        data: json?.data ?? null,
+      })
+    }
+
+    return json
+  } catch (err) {
+    if (err instanceof ApiError) throw err
+    throw new ApiError(
+      timedOut
+        ? 'The server did not respond in time. Please check the API server and try again.'
+        : 'Network error. Please check your connection and try again.',
+      { status: 0 }
+    )
+  } finally {
+    clearTimeout(timeoutId)
+    if (signal) signal.removeEventListener('abort', abortFromCaller)
   }
+}
 
-  const json = await parseBody(res)
-
-  if (!res.ok || json?.success === false) {
-    const message =
-      json?.message ||
-      (res.status === 401
-        ? 'Please sign in again.'
-        : res.status >= 500
-          ? 'Something went wrong. Please try again.'
-          : 'Request failed.')
-    throw new ApiError(message, {
-      status: res.status,
-      errors: json?.errors ?? null,
-      data: json?.data ?? null,
-    })
-  }
-
-  return json
+export function isApiOfflineError(err) {
+  return !err || err.status === 0 || err.status === 404
 }
 
 export const apiGet = (path, opts) => api(path, { ...opts, method: 'GET' })

@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Homepage + collection chrome — EvaraNest candles.
+// Homepage + collection chrome — Online Gulf Uniform candles.
 // ---------------------------------------------------------------------------
 
 const u = (id, w = 1600) =>
@@ -13,9 +13,9 @@ export const heroSlides = [
     image: u('photo-1603006905003-be475563bc59'),
     // Local Pexels footage (free license) — poster falls back to the image.
     video: '/videos/candle-timelapse.mp4',
-    alt: 'Handcrafted scented candles — EvaraNest',
+    alt: 'Handcrafted scented candles — Online Gulf Uniform',
     banner: false,
-    kicker: 'EvaraNest',
+    kicker: 'Online Gulf Uniform',
     title: 'Light Up\nYour Moments.',
     subtitle: 'Handmade · Luxury · Gift-ready',
     cta: 'Shop Candles',
@@ -331,7 +331,7 @@ export const collectionMeta = {
 export const filterGroups = [
   {
     name: 'Price',
-    options: ['Under ₹699', '₹699 - ₹999', '₹999 - ₹1499', 'Above ₹1499'],
+    options: ['Under AED 599', 'AED 599 - AED 999', 'AED 999 - AED 1499', 'Above AED 1499'],
   },
   {
     name: 'Category',
@@ -419,10 +419,10 @@ export const sortOptions = [
 
 export const offers = [
   {
-    title: 'Shop for ₹999 & get free shipping',
-    sub: 'Prepaid & COD orders across India',
+    title: 'Shop for AED 999 & get free shipping',
+    sub: 'Prepaid & COD orders across UAE, GCC & India',
     apply: '*Auto-applied at checkout',
-    terms: ['Offer valid on eligible pin codes.', 'Gift wrap charged separately when selected.'],
+    terms: ['Offer valid on eligible locations.', 'Gift wrap charged separately when selected.'],
   },
   {
     title: 'Gift wrap available',

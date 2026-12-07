@@ -55,6 +55,7 @@ class Router
                 fn($k) => !is_int($k),
                 ARRAY_FILTER_USE_KEY
             );
+            $params = array_map('rawurldecode', $params);
             if ($route['auth']) {
                 Auth::requireAdmin();
             }

@@ -4,7 +4,7 @@ import { useStore, inr } from '../store/StoreContext.jsx'
 import { useCart } from '../context/CartContext.jsx'
 import { metrics } from '../store/selectors.js'
 import { apiPost } from '../lib/api.js'
-import { Badge, Button, Card, Input, PageHeader, Pagination, Select, Stat, Table, Td, Tr } from './ui.jsx'
+import { Badge, Button, Card, Field, Input, Modal, PageHeader, Pagination, Select, Stat, Table, Td, Tr } from './ui.jsx'
 
 const FILTERS = ['All', 'Low stock', 'Out of stock', 'Healthy']
 
@@ -17,6 +17,8 @@ export default function Stock() {
   const [page, setPage] = useState(1)
   const [busyId, setBusyId] = useState(null)
   const [setBusy, setSetBusy] = useState(null)
+  const [stockTarget, setStockTarget] = useState(null)
+  const [stockDraft, setStockDraft] = useState('')
 
   useEffect(() => {
     setPage(1)
@@ -55,15 +57,25 @@ export default function Stock() {
     }
   }
 
-  const setStock = async (v) => {
-    if (busyId || setBusy) return
-    const v2 = prompt(`Set stock for ${v.sku}`, String(v.stock))
-    if (v2 == null || Number.isNaN(Number(v2))) return
+  const openSetStock = (v) => {
+    setStockTarget(v)
+    setStockDraft(String(v.stock))
+  }
+
+  const saveStock = async () => {
+    const v = stockTarget
+    const stock = Number(stockDraft)
+    if (!v || busyId || setBusy) return
+    if (!Number.isInteger(stock) || stock < 0) {
+      notify('Enter a whole number of zero or more.')
+      return
+    }
     setSetBusy(v.id)
     try {
-      const json = await apiPost('/stock/set', { id: v.id, stock: Number(v2) }, { auth: true })
+      const json = await apiPost('/stock/set', { id: v.id, stock }, { auth: true })
       dispatch({ type: 'catalog/setVariant', variant: json.data.variant })
       notify(json.message || 'Stock updated.')
+      setStockTarget(null)
     } catch (err) {
       notify(err.message || 'Unable to set stock.')
     } finally {
@@ -193,7 +205,7 @@ export default function Stock() {
                           <button
                             type="button"
                             disabled={Boolean(busyId) || Boolean(setBusy)}
-                            onClick={() => setStock(v)}
+                            onClick={() => openSetStock(v)}
                             className="h-7 rounded-md border border-line bg-white px-2 text-[11px] font-bold text-[#4849E8] hover:bg-[#4849E8]/5 active:scale-95 transition-all disabled:opacity-40 cursor-pointer shadow-2xs"
                           >
                             {setBusy === v.id ? '...' : 'Set'}
@@ -217,6 +229,27 @@ export default function Stock() {
           />
         </div>
       </Card>
+
+      <Modal
+        open={Boolean(stockTarget)}
+        onClose={() => !setBusy && setStockTarget(null)}
+        title={`Set stock${stockTarget ? ` · ${stockTarget.sku}` : ''}`}
+      >
+        <Field label="Units on hand">
+          <Input
+            type="number"
+            min="0"
+            step="1"
+            value={stockDraft}
+            onChange={(e) => setStockDraft(e.target.value)}
+            disabled={Boolean(setBusy)}
+          />
+        </Field>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setStockTarget(null)} disabled={Boolean(setBusy)}>Cancel</Button>
+          <Button onClick={saveStock} loading={setBusy === stockTarget?.id} loadingText="Saving...">Save stock</Button>
+        </div>
+      </Modal>
     </div>
   )
 }

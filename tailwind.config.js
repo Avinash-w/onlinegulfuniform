@@ -1,7 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 
 // ---------------------------------------------------------------------------
-// SINGLE SOURCE OF TRUTH — EvaraNest visual theme
+// SINGLE SOURCE OF TRUTH — Online Gulf Uniform visual theme
 // Forest green chrome + bright lime accents + Anton display type
 // ---------------------------------------------------------------------------
 export default {

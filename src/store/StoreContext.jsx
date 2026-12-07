@@ -3,17 +3,37 @@ import {
   apiGet,
   getAdminToken,
   getCustomerToken,
+  isApiOfflineError,
   setAdminToken,
   setCustomerToken,
 } from '../lib/api.js'
 import { mergeContentDefaults } from './contentSeed.js'
 import { reducer } from './reducer.js'
-import { ADMIN_ROLES, DEMO_ADMIN_PASSWORD, buildSeed } from './seed.js'
+import { buildSeed } from './seed.js'
+import { products as localCatalogue } from '../data/products.js'
 
 const StoreContext = createContext(null)
+const LOCAL_STORE_KEY = 'evaranest_local_state_v1'
+
+const DEFAULT_LOCAL_COUPONS = [
+  { code: 'GLOW10', type: 'percent', value: 10, minCart: 0, active: true },
+  { code: 'FLAT200', type: 'flat', value: 200, minCart: 800, active: true },
+  { code: 'UNIFORM15', type: 'percent', value: 15, minCart: 500, active: true },
+]
+
+function loadLocalPersistedState() {
+  try {
+    if (typeof localStorage === 'undefined') return null
+    const raw = localStorage.getItem(LOCAL_STORE_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
 
 function getInitialState() {
   const seed = buildSeed()
+  const persisted = loadLocalPersistedState()
   let cachedCustomerUser = null
   let cachedAdminUser = null
   try {
@@ -25,7 +45,7 @@ function getInitialState() {
     }
   } catch {}
 
-  const initialUsers = [...(seed.users || [])]
+  const initialUsers = [...(persisted?.users?.length ? persisted.users : seed.users || [])]
   if (cachedCustomerUser && !initialUsers.some((u) => u.id === cachedCustomerUser.id)) {
     initialUsers.push(cachedCustomerUser)
   }
@@ -37,16 +57,16 @@ function getInitialState() {
     ...seed,
     content: mergeContentDefaults(seed.content),
     catalogReady: false,
-    catalogue: seed.catalogue || [],
+    catalogue: seed.catalogue?.length ? seed.catalogue : localCatalogue,
     variants: seed.variants || [],
     categories: seed.categories || [],
-    coupons: seed.coupons || [],
-    orders: [],
-    payments: [],
-    shipments: [],
-    refunds: [],
+    coupons: persisted?.coupons?.length ? persisted.coupons : (seed.coupons?.length ? seed.coupons : DEFAULT_LOCAL_COUPONS),
+    orders: persisted?.orders ?? [],
+    payments: persisted?.payments ?? [],
+    shipments: persisted?.shipments ?? [],
+    refunds: persisted?.refunds ?? [],
     users: initialUsers,
-    wishlist: [],
+    wishlist: persisted?.wishlist ?? [],
     adminUserId: cachedAdminUser?.id || null,
     currentUserId: cachedCustomerUser?.id || null,
   }
@@ -56,7 +76,6 @@ export function StoreProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, undefined, getInitialState)
   const [catalogError, setCatalogError] = useState(null)
 
-  // Clear any legacy localStorage platform data from previous builds
   useEffect(() => {
     try {
       localStorage.removeItem('evaranest.platform.v1')
@@ -66,7 +85,24 @@ export function StoreProvider({ children }) {
     }
   }, [])
 
-  // Hydrate catalogue / CMS / categories from Core PHP API
+  useEffect(() => {
+    try {
+      if (typeof localStorage === 'undefined') return
+      const payload = {
+        users: state.users,
+        orders: state.orders,
+        payments: state.payments,
+        shipments: state.shipments,
+        refunds: state.refunds,
+        wishlist: state.wishlist,
+        coupons: state.coupons,
+      }
+      localStorage.setItem(LOCAL_STORE_KEY, JSON.stringify(payload))
+    } catch {
+      /* ignore */
+    }
+  }, [state.users, state.orders, state.payments, state.shipments, state.refunds, state.wishlist, state.coupons])
+
   useEffect(() => {
     let cancelled = false
     ;(async () => {
@@ -82,13 +118,15 @@ export function StoreProvider({ children }) {
           content: data.content ?? {},
           deletedProducts: data.deletedProducts ?? [],
         })
-        if (Array.isArray(data.coupons)) {
+        if (Array.isArray(data.coupons) && data.coupons.length > 0) {
           dispatch({ type: 'coupons/set', coupons: data.coupons })
         }
         setCatalogError(null)
       } catch (err) {
         if (!cancelled) {
-          setCatalogError(err?.message || 'Unable to load catalogue from API.')
+          if (!isApiOfflineError(err)) {
+            setCatalogError(err?.message || 'Unable to load catalogue from API.')
+          }
           dispatch({ type: 'catalog/markReady' })
         }
       }
@@ -99,13 +137,14 @@ export function StoreProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Restore admin session from token
   useEffect(() => {
     const token = getAdminToken()
     if (!token) {
       if (typeof localStorage !== 'undefined') localStorage.removeItem('evaranest_admin_user')
       return
     }
+    if (String(token).startsWith('local-')) return
+
     let cancelled = false
     ;(async () => {
       try {
@@ -133,10 +172,11 @@ export function StoreProvider({ children }) {
               users: customersJson.data?.users ?? undefined,
             })
           } catch {
-            /* commerce hydrate optional if tables empty */
+            /* ignore */
           }
         }
-      } catch {
+      } catch (err) {
+        if (isApiOfflineError(err)) return
         if (typeof localStorage !== 'undefined') localStorage.removeItem('evaranest_admin_user')
         setAdminToken(null)
         dispatch({ type: 'admin/logout' })
@@ -147,13 +187,14 @@ export function StoreProvider({ children }) {
     }
   }, [])
 
-  // Restore customer session + wishlist
   useEffect(() => {
     const token = getCustomerToken()
     if (!token) {
       if (typeof localStorage !== 'undefined') localStorage.removeItem('evaranest_customer_user')
       return
     }
+    if (String(token).startsWith('local-')) return
+
     let cancelled = false
     ;(async () => {
       try {
@@ -200,7 +241,8 @@ export function StoreProvider({ children }) {
           setCustomerToken(null)
           dispatch({ type: 'auth/logout' })
         }
-      } catch {
+      } catch (err) {
+        if (isApiOfflineError(err)) return
         if (typeof localStorage !== 'undefined') localStorage.removeItem('evaranest_customer_user')
         setCustomerToken(null)
         dispatch({ type: 'auth/logout' })
@@ -224,8 +266,13 @@ export function useStore() {
   return ctx
 }
 
-export const inr = (n) =>
-  `₹${Number(n ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
+export const aed = (n, lang = 'en') => {
+  const val = Number(n ?? 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+  if (lang === 'ar') return `${val} د.إ`
+  return `AED ${val}`
+}
+
+export const inr = (n) => aed(n)
 
 export const shortDate = (ts) =>
   new Date(ts).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit' })

@@ -1,4 +1,4 @@
-# EvaraNest API setup (XAMPP)
+# Online Gulf Uniform API setup (XAMPP)
 
 ## 1. Configure MySQL
 

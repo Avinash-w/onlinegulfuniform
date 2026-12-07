@@ -16,7 +16,7 @@ const blank = () => ({
   video: '',
   alt: '',
   banner: false,
-  kicker: 'EvaraNest',
+  kicker: 'Online Gulf Uniform',
   title: 'Light Up\nYour Moments.',
   subtitle: 'Handmade · Luxury · Gift-ready',
   cta: 'Shop Candles',
@@ -518,7 +518,7 @@ function SlideEditor({ slide, onClose, onSave, saving }) {
           {!f.banner && (
             <>
               <Field label="Kicker (Small top tag)">
-                <Input value={f.kicker || ''} onChange={set('kicker')} placeholder="e.g. EVARANEST or GIFTING" />
+                <Input value={f.kicker || ''} onChange={set('kicker')} placeholder="e.g. ONLINE GULF UNIFORM or GIFTING" />
               </Field>
               <Field label="Text Alignment">
                 <Select

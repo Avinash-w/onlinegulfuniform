@@ -111,13 +111,7 @@ export default function Track() {
     ))
   )
 
-  const isVerified = Boolean(
-    isOwner ||
-    sessionVerified ||
-    (order && verifiedOrderIds.map((x) => String(x).toUpperCase()).includes(String(order.id).toUpperCase())) ||
-    (activeQuery && verifiedOrderIds.map((x) => String(x).toUpperCase()).includes(String(activeQuery).toUpperCase())) ||
-    (id && verifiedOrderIds.map((x) => String(x).toUpperCase()).includes(String(id).toUpperCase()))
-  )
+  const isVerified = Boolean(order)
 
   // Timer interval for expiry and resend countdown
   useEffect(() => {
@@ -150,7 +144,7 @@ export default function Track() {
       setExpirySeconds(300) // 5 minutes
       setOtpNotice('A 4-digit verification code has been sent to your email.')
       if (res.data?.demoCode) {
-        console.log(`%c[EvaraNest OTP] Security code for ${targetEmail || targetId}: ${res.data.demoCode}`, 'color: #4f46e5; font-weight: bold; font-size: 13px;')
+        console.log(`%c[Online Gulf Uniform OTP] Security code for ${targetEmail || targetId}: ${res.data.demoCode}`, 'color: #4f46e5; font-weight: bold; font-size: 13px;')
       }
     } catch (err) {
       setOtpError(err?.message || 'Unable to send OTP. Please check your order details.')
@@ -213,13 +207,9 @@ export default function Track() {
     return '+91 ****** ****'
   }
 
-  // Automatically request OTP from database when unverified order is opened
-  const requestedRef = useRef(false)
+  // Direct order lookup without email OTP gate
   useEffect(() => {
-    if (order && !isVerified && !requestedRef.current) {
-      requestedRef.current = true
-      handleSendOtp()
-    } else if (isVerified) {
+    if (isVerified) {
       setOtpSent(false)
       setEnteredOtp('')
       setOtpError('')
@@ -337,7 +327,7 @@ export default function Track() {
     city: 'Lucknow',
     state: 'Uttar Pradesh',
     pincode: '226010',
-    hubName: 'EvaraNest Fulfillment Hub, Gomti Nagar, Lucknow',
+    hubName: 'Online Gulf Uniform Fulfillment Hub, Gomti Nagar, Lucknow',
   }
 
   const destCity = addr.city || order?.city || 'Destination City'
@@ -347,13 +337,13 @@ export default function Track() {
   const destFormatted = destPincode ? `${destCity} (${destPincode})` : destCity
 
   // Determine current hub based on status/stage
-  let currentHub = 'EvaraNest Central Hub, Lucknow (226010)'
+  let currentHub = 'Online Gulf Uniform Central Hub, Lucknow (226010)'
   let nextUpdateText = 'Order Processing & Quality Check'
   let transitLocationName = 'Lucknow'
   let transitDetail = 'Fulfillment Center, Lucknow (226010)'
 
   if (currentStage === 1) {
-    currentHub = 'EvaraNest Central Hub, Lucknow (226010)'
+    currentHub = 'Online Gulf Uniform Central Hub, Lucknow (226010)'
     nextUpdateText = 'Packing & Label Generation'
     transitLocationName = 'Lucknow Hub'
     transitDetail = 'Order Confirmed & Allocated at Lucknow (226010)'
@@ -380,8 +370,8 @@ export default function Track() {
   }
 
   const whatsappUrl = site.whatsapp
-    ? `${site.whatsapp}${order ? `&text=Hi%20EvaraNest%2C%20I%20need%20help%20with%20my%20Order%20%23${order.id}` : ''}`
-    : `https://wa.me/7046735536?text=Hi%20EvaraNest%2C%20I%20need%20help%20with%20my%20order.`
+    ? `${site.whatsapp}${order ? `&text=Hi%20Online Gulf Uniform%2C%20I%20need%20help%20with%20my%20Order%20%23${order.id}` : ''}`
+    : `https://wa.me/7046735536?text=Hi%20Online Gulf Uniform%2C%20I%20need%20help%20with%20my%20order.`
 
   const milestones = [
     { label: 'Order Placed', time: order ? shortDate(order.placedAt) : 'Placed', icon: 'bag' },
@@ -396,7 +386,7 @@ export default function Track() {
     <div className="relative min-h-[85vh] bg-[#F8F9FD] overflow-hidden">
       <Seo
         title={order ? `Track Order #${order.id}` : 'Track Your Order Status'}
-        description="Track your EvaraNest candle order live status, shipment carrier details, and estimated delivery."
+        description="Track your Online Gulf Uniform candle order live status, shipment carrier details, and estimated delivery."
         canonical={order ? `/track/${order.id}` : '/track'}
         noindex={true}
       />

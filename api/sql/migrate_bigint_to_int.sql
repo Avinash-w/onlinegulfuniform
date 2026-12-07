@@ -1,5 +1,5 @@
 -- Convert BIGINT AUTO_INCREMENT primary keys → INT UNSIGNED
--- Safe for existing EvaraNest data (row counts are small).
+-- Safe for existing Online Gulf Uniform data (row counts are small).
 USE evaranest;
 
 ALTER TABLE admin_tokens MODIFY id INT UNSIGNED NOT NULL AUTO_INCREMENT;

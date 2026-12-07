@@ -59,7 +59,7 @@ $router = new Router();
 
 $router->get('/', function () {
     Response::ok([
-        'name' => 'EvaraNest API',
+        'name' => 'Online Gulf Uniform API',
         'version' => '1.0',
         'status' => 'ok',
     ]);
@@ -123,6 +123,44 @@ $router->get('/bootstrap', function () {
     ]);
 });
 
+$router->get('/pincode/{pin}', function ($pin) {
+    $pin = preg_replace('/\D/', '', (string) $pin);
+    if (!preg_match('/^\d{6}$/', $pin)) {
+        Response::error('A valid 6-digit PIN code is required.', 422);
+    }
+
+    $upstreamUrl = 'https://api.postalpincode.in/pincode/' . rawurlencode($pin);
+    $body = null;
+
+    if (function_exists('curl_init')) {
+        $ch = curl_init($upstreamUrl);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 10,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_HTTPHEADER => ['Accept: application/json'],
+        ]);
+        $body = curl_exec($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($body === false || $status < 200 || $status >= 300) {
+            Response::error('PIN code lookup is unavailable.', 502);
+        }
+    } else {
+        $body = @file_get_contents($upstreamUrl);
+        if ($body === false) {
+            Response::error('PIN code lookup is unavailable.', 502);
+        }
+    }
+
+    $data = json_decode($body, true);
+    if (!is_array($data)) {
+        Response::error('Invalid PIN code lookup response.', 502);
+    }
+
+    Response::ok(['pincode' => $pin, 'postOffices' => $data]);
+});
+
 // Auth
 $router->post('/auth/login', [AuthController::class, 'login']);
 $router->post('/auth/logout', [AuthController::class, 'logout'], true);
@@ -154,6 +192,9 @@ $router->post('/products/{handle}/restore', [ProductController::class, 'restore'
 
 // Variants + stock
 $router->post('/variants', [VariantController::class, 'create'], true);
+$router->post('/variants/update', [VariantController::class, 'update'], true);
+$router->post('/variants/delete', [VariantController::class, 'delete'], true);
+$router->post('/variants/restore', [VariantController::class, 'restore'], true);
 $router->put('/variants/{id}', [VariantController::class, 'update'], true);
 $router->patch('/variants/{id}', [VariantController::class, 'update'], true);
 $router->delete('/variants/{id}', [VariantController::class, 'delete'], true);
@@ -184,7 +225,8 @@ $router->post('/content', [ContentController::class, 'setStorefront'], true);
 $router->post('/uploads', [UploadController::class, 'upload']);
 $router->post('/upload', [UploadController::class, 'upload']);
 
-// Customer auth (OTP), Profile, Password & Addresses
+// Customer auth (Direct Email + legacy OTP), Profile, Password & Addresses
+$router->post('/customer/login', [CustomerAuthController::class, 'directLogin']);
 $router->post('/customer/otp/request', [CustomerAuthController::class, 'requestOtp']);
 $router->post('/customer/otp/verify', [CustomerAuthController::class, 'verifyOtp']);
 $router->get('/customer/me', [CustomerAuthController::class, 'me']);
@@ -230,6 +272,7 @@ $router->post('/orders/{id}/restore', [OrderController::class, 'restore'], true)
 $router->post('/orders/{id}/notes', [OrderController::class, 'addNote'], true);
 
 // Payments / refunds
+$router->post('/stripe/create-payment-intent', [PaymentController::class, 'createStripeIntent']);
 $router->patch('/payments/{id}', [PaymentController::class, 'update'], true);
 $router->post('/refunds', [RefundController::class, 'create'], true);
 $router->patch('/refunds/{id}', [RefundController::class, 'updateStatus'], true);

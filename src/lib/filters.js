@@ -3,12 +3,10 @@
 // ---------------------------------------------------------------------------
 
 const PRICE_RANGES = {
-  'Under ₹599': (p) => p.price < 599,
-  'Under ₹699': (p) => p.price < 699,
-  '₹599 - ₹999': (p) => p.price >= 599 && p.price <= 999,
-  '₹699 - ₹999': (p) => p.price >= 699 && p.price <= 999,
-  '₹999 - ₹1499': (p) => p.price > 999 && p.price <= 1499,
-  'Above ₹1499': (p) => p.price > 1499,
+  'Under AED 599': (p) => p.price < 599,
+  'AED 599 - AED 999': (p) => p.price >= 599 && p.price <= 999,
+  'AED 999 - AED 1499': (p) => p.price > 999 && p.price <= 1499,
+  'Above AED 1499': (p) => p.price > 1499,
 }
 
 /** groupName -> (product, selectedValue) => boolean */
@@ -115,12 +113,16 @@ function newestFirst(list) {
 export function applySort(list, sort) {
   const out = [...list]
   switch (sort) {
+    case 'price-asc':
     case 'Price Low to High':
       return out.sort((a, b) => a.price - b.price)
+    case 'price-desc':
     case 'Price High to Low':
       return out.sort((a, b) => b.price - a.price)
+    case 'best-selling':
     case 'Best Selling':
       return out.sort((a, b) => (b.reviews ?? 0) - (a.reviews ?? 0))
+    case 'newest':
     case 'Newest':
       return newestFirst(out)
     case 'New Arrivals':

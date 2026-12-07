@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { Check, Copy, Tag } from './icons'
+import { inr } from '../context/CartContext'
+import { useLanguage } from '../context/LanguageContext'
 
 export default function CouponMarquee({ coupons = [] }) {
   const [copiedCode, setCopiedCode] = useState(null)
+  const { t } = useLanguage()
 
   const activeCoupons = coupons.filter(
     (c) => c && c.active !== false && c.active !== 0 && c.active !== '0'
@@ -20,13 +23,11 @@ export default function CouponMarquee({ coupons = [] }) {
     }, 2000)
   }
 
-  // Duplicate items for seamless continuous looping marquee
   const loopItems = [...activeCoupons, ...activeCoupons, ...activeCoupons, ...activeCoupons, ...activeCoupons, ...activeCoupons]
 
   return (
     <div className="w-full overflow-hidden py-3">
       <div className="relative w-full overflow-hidden">
-        {/* Left and Right subtle edge fades */}
         <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-cream to-transparent md:w-16" />
         <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-cream to-transparent md:w-16" />
 
@@ -34,11 +35,11 @@ export default function CouponMarquee({ coupons = [] }) {
           {loopItems.map((c, i) => {
             const isCopied = copiedCode === c.code
             const discountLabel =
-              c.type === 'percent' ? `${c.value}% OFF` : `FLAT ₹${c.value} OFF`
+              c.type === 'percent' ? t('percentOff', { value: c.value }) : t('flatOff', { amount: inr(c.value) })
             const minCartLabel =
               c.minCart && Number(c.minCart) > 0
-                ? `Min Order ₹${Number(c.minCart).toLocaleString('en-IN')}`
-                : 'No Min Order'
+                ? t('minOrderLabel', { amount: inr(Number(c.minCart)) })
+                : t('noMinOrder')
 
             return (
               <div
@@ -47,7 +48,7 @@ export default function CouponMarquee({ coupons = [] }) {
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleCopy(c.code)}
-                title={`Click to copy ${c.code}`}
+                title={c.code}
                 className="inline-flex cursor-pointer select-none items-center gap-2.5 rounded-full border border-brand/25 bg-white px-4 py-2 shadow-sm transition-all hover:border-brand hover:shadow-md active:scale-95"
               >
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand text-white">
@@ -65,7 +66,7 @@ export default function CouponMarquee({ coupons = [] }) {
                   <span>{c.code}</span>
                   {isCopied ? (
                     <span className="ml-1 inline-flex items-center gap-0.5 text-[10px] font-medium text-save">
-                      <Check className="h-3 w-3" /> Copied!
+                      <Check className="h-3 w-3" /> {t('copied')}
                     </span>
                   ) : (
                     <Copy className="ml-1 h-3 w-3 text-muted/80 transition-colors group-hover:text-brand" />

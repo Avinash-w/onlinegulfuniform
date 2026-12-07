@@ -5,11 +5,40 @@
 
 import { DEMO_ADMIN_PASSWORD } from './seed.js'
 
+const rebrandedContent = new WeakMap()
+
+function rebrandText(value) {
+  return value
+    .replace(/https?:\/\/(?:www\.)?evaranest\.braintechtools\.xyz/gi, 'https://onlinegulfuniform.com')
+    .replace(/(?:care|support|hello|no-reply)@evaranest\.(?:com|in)/gi, 'support@onlinegulfuniform.com')
+    .replace(/instagram\.com\/evaranest_candles/gi, '')
+    .replace(/\bevaranest@hdfcbank\b/gi, '')
+    .replace(/EvaraNest/g, 'Online Gulf Uniform')
+    .replace(/EVARANEST/g, 'ONLINE GULF UNIFORM')
+    .replace(/Online Gulf Uniform Lifestyle/g, 'Online Gulf Uniform')
+}
+
+function normalizeStorefrontContent(value) {
+  if (typeof value === 'string') return rebrandText(value)
+  if (!value || typeof value !== 'object') return value
+  const cached = rebrandedContent.get(value)
+  if (cached) return cached
+  const normalized = Array.isArray(value)
+    ? value.map(normalizeStorefrontContent)
+    : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, normalizeStorefrontContent(item)]))
+  rebrandedContent.set(value, normalized)
+  return normalized
+}
+
 /** Catalogue merged with admin edits, additions and deletions. */
 export function allProducts(state) {
   const base = (state.catalogue ?? [])
     .filter((p) => !state.deletedProducts.includes(p.handle))
-    .map((p) => ({ ...p, ...(state.productOverrides[p.handle] ?? {}) }))
+    .map((p) => {
+      const product = { ...p, ...(state.productOverrides[p.handle] ?? {}) }
+      if (/evaranest/i.test(product.brand || '')) product.brand = 'Online Gulf Uniform'
+      return product
+    })
   return [...(state.customProducts ?? []), ...base]
 }
 
@@ -260,15 +289,31 @@ export const categoryNames = (state) =>
 
 /** Editable storefront CMS blob (hero, filters, homepage, …). */
 export function storefrontContent(state) {
-  return state.content ?? {}
+  return normalizeStorefrontContent(state.content ?? {})
 }
 
 export function siteSettings(state) {
-  return storefrontContent(state).site ?? {}
+  const site = storefrontContent(state).site ?? {}
+  return {
+    ...site,
+    brandName: 'Online Gulf Uniform',
+    logo: /evaranest/i.test(site.logo || '') ? '/logo/online-gulf-uniform-logo.jpg' : site.logo,
+    instagram: /evaranest/i.test(site.instagram || '') ? '' : site.instagram,
+  }
 }
 
 export function invoiceSettings(state) {
-  return storefrontContent(state).invoice ?? {}
+  const invoice = storefrontContent(state).invoice ?? {}
+  return {
+    ...invoice,
+    companyName: 'Online Gulf Uniform',
+    brandName: 'Online Gulf Uniform',
+    logo: /evaranest/i.test(invoice.logo || '') ? '/logo/online-gulf-uniform-logo.jpg' : invoice.logo,
+    email: /evaranest/i.test(invoice.email || '') ? 'support@onlinegulfuniform.com' : invoice.email,
+    website: /evaranest/i.test(invoice.website || '') ? 'www.onlinegulfuniform.com' : invoice.website,
+    upiId: /evaranest/i.test(invoice.upiId || '') ? '' : invoice.upiId,
+    upiPayeeName: 'Online Gulf Uniform',
+  }
 }
 
 export function freeShippingAt(state) {

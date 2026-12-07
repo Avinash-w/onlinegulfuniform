@@ -15,6 +15,7 @@ export default function CustomEnquiriesAdmin() {
   const { notify } = useCart()
   const [enquiries, setEnquiries] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [page, setPage] = useState(1)
@@ -27,6 +28,7 @@ export default function CustomEnquiriesAdmin() {
 
   const loadEnquiries = async () => {
     setLoading(true)
+    setLoadError('')
     try {
       const res = await apiGet('/enquiries', { auth: 'admin' })
       if (res?.data?.enquiries) {
@@ -36,7 +38,7 @@ export default function CustomEnquiriesAdmin() {
       }
     } catch (err) {
       console.error('Failed to load enquiries:', err)
-      setEnquiries([])
+      setLoadError(err.message || 'Please try again.')
     } finally {
       setLoading(false)
     }
@@ -136,7 +138,7 @@ export default function CustomEnquiriesAdmin() {
 
   const getWhatsAppLink = (enq) => {
     const cleanPhone = (enq.phone || '').replace(/[^0-9]/g, '')
-    const msg = `Hi ${enq.name}, thank you for contacting EvaraNest regarding your custom enquiry for ${enq.occasion} (${enq.quantity}). How can we help you further?`
+    const msg = `Hi ${enq.name}, thank you for contacting Online Gulf Uniform regarding your custom enquiry for ${enq.occasion} (${enq.quantity}). How can we help you further?`
     return `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(msg)}`
   }
 
@@ -144,13 +146,19 @@ export default function CustomEnquiriesAdmin() {
     <div className="space-y-4 sm:space-y-5">
       <PageHeader
         title="Custom Enquiries"
-        sub="Manage and respond to bespoke orders, wedding favors & bulk gifting requests."
+        sub="Manage custom uniform, corporate, and bulk order enquiries."
         action={
           <Button variant="ghost" onClick={loadEnquiries} loading={loading}>
             Refresh List
           </Button>
         }
       />
+
+      {loadError && (
+        <p className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12px] font-medium text-red-700" role="alert">
+          Could not load custom enquiries: {loadError}
+        </p>
+      )}
 
       {/* Summary Metrics */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">

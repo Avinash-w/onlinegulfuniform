@@ -25,7 +25,7 @@ export const ORDER_STATUSES = [
 ]
 
 export const PAYMENT_STATUSES = ['Pending', 'Paid', 'Failed', 'Refunded', 'Partially refunded', 'Refund Pending']
-export const PAYMENT_METHODS = ['UPI', 'Credit Card', 'Debit Card', 'Card', 'Net Banking', 'COD', 'Wallet']
+export const PAYMENT_METHODS = ['Stripe']
 export const CARRIERS = ['Delhivery', 'Bluedart', 'Ekart', 'Shadowfax', 'XpressBees']
 export const ROLES = ['Customer', 'Staff', 'Manager', 'Admin']
 export const ADMIN_ROLES = ['Staff', 'Manager', 'Admin']

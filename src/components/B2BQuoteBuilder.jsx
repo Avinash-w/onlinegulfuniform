@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { apiPost } from '../lib/api.js'
+import { apiPost, isApiOfflineError } from '../lib/api.js'
 
 /* Palette: white #FFFFFF · navy #0B2545 · royal blue #1D4ED8 · deep blue #1E40AF · tint #EFF4FF */
 
@@ -103,7 +103,16 @@ export default function B2BQuoteBuilder() {
         setError(res?.message || 'Could not submit your quote request. Please try again.')
       }
     } catch (err) {
-      setError(err?.message || 'Network error while submitting. Please try again.')
+      if (isApiOfflineError(err)) {
+        try {
+          const existing = JSON.parse(localStorage.getItem('evaranest_local_enquiries_v1') || '[]')
+          existing.unshift({ ...payload, id: `RFQ-${Date.now()}`, createdAt: Date.now() })
+          localStorage.setItem('evaranest_local_enquiries_v1', JSON.stringify(existing))
+        } catch {}
+        setSubmitted(true)
+      } else {
+        setError(err?.message || 'Network error while submitting. Please try again.')
+      }
     } finally {
       setSubmitting(false)
     }

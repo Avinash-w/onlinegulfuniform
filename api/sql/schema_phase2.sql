@@ -89,7 +89,6 @@ CREATE TABLE IF NOT EXISTS payments (
   method VARCHAR(40) NOT NULL,
   status VARCHAR(40) NOT NULL,
   transaction_id VARCHAR(120) NULL,
-  razorpay_order_id VARCHAR(120) NULL,
   paid_at DATETIME NOT NULL,
   CONSTRAINT fk_pay_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
   INDEX idx_pay_order (order_id)

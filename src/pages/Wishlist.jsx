@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import ProductCard from '../components/ProductCard'
 import Seo from '../components/Seo'
 import { useCart } from '../context/CartContext.jsx'
-import { apiPost, getCustomerToken } from '../lib/api.js'
+import { useLanguage } from '../context/LanguageContext.jsx'
+import { apiPost, getCustomerToken, isApiOfflineError } from '../lib/api.js'
 import { Button } from '../admin/ui.jsx'
 import { useStore } from '../store/StoreContext.jsx'
 import { allProducts } from '../store/selectors.js'
@@ -11,13 +12,16 @@ import { allProducts } from '../store/selectors.js'
 export default function Wishlist() {
   const { state, dispatch } = useStore()
   const { notify } = useCart()
+  const { t } = useLanguage()
   const [busy, setBusy] = useState(false)
   const items = allProducts(state).filter((p) => state.wishlist.includes(p.handle))
 
   const clear = async () => {
     if (busy) return
-    if (!getCustomerToken()) {
+    const token = getCustomerToken()
+    if (!token || String(token).startsWith('local-')) {
       dispatch({ type: 'wishlist/clear' })
+      notify('Wishlist cleared.')
       return
     }
     setBusy(true)
@@ -26,7 +30,12 @@ export default function Wishlist() {
       dispatch({ type: 'wishlist/set', handles: [] })
       notify(json.message || 'Wishlist cleared.')
     } catch (err) {
-      notify(err.message || 'Unable to clear wishlist.')
+      if (isApiOfflineError(err)) {
+        dispatch({ type: 'wishlist/clear' })
+        notify('Wishlist cleared.')
+      } else {
+        notify(err.message || 'Unable to clear wishlist.')
+      }
     } finally {
       setBusy(false)
     }
@@ -35,33 +44,33 @@ export default function Wishlist() {
   return (
     <div className="container py-8 md:py-12">
       <Seo
-        title="Your Wishlist — Saved Luxury Candles"
-        description="View and manage your saved luxury candles, soy wax blends and gift favourites on EvaraNest."
+        title="Your Wishlist — Online Gulf Uniform"
+        description="View and manage your saved uniforms and workwear favourites on Online Gulf Uniform."
         canonical="/wishlist"
         noindex={true}
       />
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-[26px] uppercase leading-none md:text-[38px]">Wishlist</h1>
+          <h1 className="font-display text-[26px] uppercase leading-none md:text-[38px]">{t('wishlistTitle')}</h1>
           <p className="mt-1.5 text-[12px] text-muted">
-            {items.length} saved item{items.length === 1 ? '' : 's'}
+            {items.length} {items.length === 1 ? t('itemSingular') : t('itemsPlural')}
           </p>
         </div>
         {items.length > 0 && (
           <Button variant="ghost" onClick={clear} loading={busy} loadingText="Clearing...">
-            Clear wishlist
+            {t('clearWishlist')}
           </Button>
         )}
       </div>
 
       {items.length === 0 ? (
         <div className="rounded-2xl border border-line bg-chalk p-8 text-center sm:p-12">
-          <p className="font-display text-[20px] uppercase text-ink">Your wishlist is empty</p>
+          <p className="font-display text-[20px] uppercase text-ink">{t('wishlistEmpty')}</p>
           <p className="mx-auto mt-2 max-w-sm text-[12.5px] text-muted">
-            Tap the heart icon on any candle or fragrance to save it for later.
+            {t('wishlistEmptySub')}
           </p>
           <Link to="/collections/all-products" className="btn-ink mt-6 inline-flex">
-            Explore catalogue
+            {t('exploreCatalogue')}
           </Link>
         </div>
       ) : (

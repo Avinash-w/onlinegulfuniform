@@ -34,8 +34,8 @@ export default function Home() {
 
       {/* 2. Today's Deals Rail */}
       <AmazonDealsRail
-        title={`${t('todaysDeals')} | Featured Uniforms`}
-        subtitle="Limited-time institutional savings on school & workwear"
+        title={`${t('todaysDeals')} | ${t('featuredUniforms')}`}
+        subtitle={t('todaysDealsSub')}
         items={deals.length ? deals : catalogue.slice(0, 8)}
         link="/collections/all-products"
       />
@@ -45,24 +45,24 @@ export default function Home() {
 
       {/* 4. Boys School Uniforms Rail */}
       <AmazonDealsRail
-        title="Boys Uniforms — Pants, Oxford Shirts, PE Kits & Blazers"
-        subtitle="Durable stain-resistant schoolwear engineered for daily wear"
+        title={t('boysRailTitle')}
+        subtitle={t('boysRailSub')}
         items={boysUniforms.length ? boysUniforms : catalogue.slice(0, 8)}
         link="/collections/boys"
       />
 
       {/* 5. Girls School Uniforms Rail */}
       <AmazonDealsRail
-        title="Girls Uniforms — Pleated Skirts, Pinafores, Blouses & PE"
-        subtitle="Comfort-tailored premium fabrics for junior & senior students"
+        title={t('girlsRailTitle')}
+        subtitle={t('girlsRailSub')}
         items={girlsUniforms.length ? girlsUniforms : catalogue.slice(8, 16)}
         link="/collections/girls"
       />
 
       {/* 6. Industrial & Safety Workwear Rail */}
       <AmazonDealsRail
-        title="Industrial Uniforms — FR Coveralls, Engineering & Corporate"
-        subtitle="EN ISO & NFPA certified safety garments for commercial industries"
+        title={t('industrialRailTitle')}
+        subtitle={t('industrialRailSub')}
         items={industrialUniforms.length ? industrialUniforms : catalogue.slice(16, 24)}
         link="/collections/industrial-uniforms"
       />

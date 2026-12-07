@@ -38,6 +38,7 @@ class ProductMapper
         }
 
         $product = array_merge($payload, [
+            'id' => isset($row['id']) ? (int) $row['id'] : ($payload['id'] ?? null),
             'handle' => $row['handle'],
             'title' => $row['title'],
             'shortDescription' => $row['short_description'] ?? ($payload['shortDescription'] ?? ''),
@@ -46,7 +47,7 @@ class ProductMapper
             'compareAt' => (int) ($row['compare_at'] ?? $row['price']),
             'rating' => isset($row['rating']) ? (float) $row['rating'] : ($payload['rating'] ?? 0),
             'reviews' => isset($row['reviews']) ? (int) $row['reviews'] : ($payload['reviews'] ?? 0),
-            'brand' => $row['brand'] ?? ($payload['brand'] ?? 'EvaraNest'),
+            'brand' => $row['brand'] ?? ($payload['brand'] ?? 'Online Gulf Uniform'),
             'status' => $row['status'] ?? 'active',
             'productType' => $row['product_type'] ?? ($payload['productType'] ?? 'candle'),
             'kind' => $row['kind'] ?? ($payload['kind'] ?? 'lifestyle'),
@@ -73,9 +74,12 @@ class ProductMapper
             $product['_variants'] = array_map([self::class, 'rowToVariant'], $variants);
         }
 
-        // Ensure discount
-        if (!isset($product['discount']) && ($product['compareAt'] ?? 0) > 0) {
-            $product['discount'] = (int) round((1 - $product['price'] / $product['compareAt']) * 100);
+        // Ensure discount stays accurate when price/compareAt updates
+        $compareAt = (int) ($product['compareAt'] ?? 0);
+        if ($compareAt > 0 && $compareAt >= $product['price']) {
+            $product['discount'] = (int) round((1 - $product['price'] / $compareAt) * 100);
+        } else {
+            $product['discount'] = 0;
         }
 
         return $product;
@@ -99,6 +103,8 @@ class ProductMapper
     public static function productToColumns(array $p): array
     {
         $handle = $p['handle'] ?? '';
+        $payload = $p;
+        unset($payload['id'], $payload['_variants'], $payload['variants'], $payload['deleted']);
         return [
             'handle' => $handle,
             'title' => $p['title'] ?? '',
@@ -108,7 +114,7 @@ class ProductMapper
             'compare_at' => isset($p['compareAt']) ? (int) $p['compareAt'] : null,
             'rating' => isset($p['rating']) ? (float) $p['rating'] : 0,
             'reviews' => isset($p['reviews']) ? (int) $p['reviews'] : 0,
-            'brand' => $p['brand'] ?? 'EvaraNest',
+            'brand' => $p['brand'] ?? 'Online Gulf Uniform',
             'status' => $p['status'] ?? 'active',
             'product_type' => $p['productType'] ?? 'candle',
             'kind' => $p['kind'] ?? 'lifestyle',
@@ -116,7 +122,7 @@ class ProductMapper
             'sku' => $p['sku'] ?? null,
             'featured' => !empty($p['featured']) ? 1 : 0,
             'sold_out' => !empty($p['soldOut']) ? 1 : 0,
-            'payload' => json_encode($p, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'payload' => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         ];
     }
 }

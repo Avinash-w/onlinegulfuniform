@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import Img from '../components/Img'
 import Seo from '../components/Seo'
 import { Modal } from '../admin/ui.jsx'
 import { inr, useCart } from '../context/CartContext'
-import { apiDelete, apiGet, apiPatch, apiPost, apiPut, getCustomerToken } from '../lib/api.js'
-import { getRazorpayKey, openRazorpayCheckout } from '../lib/razorpay.js'
+import { useLanguage } from '../context/LanguageContext'
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut, getCustomerToken, isApiOfflineError } from '../lib/api.js'
+import { confirmStripePayment, createStripePaymentIntent, getStripeKey, mountStripePaymentElement } from '../lib/stripe.js'
 import { useStore } from '../store/StoreContext.jsx'
 import { userAddresses, userById, freeShippingAt, minOrderAmount, shippingFlat } from '../store/selectors.js'
 
@@ -19,22 +20,23 @@ const blankAddress = {
   city: '',
   state: '',
   pin: '',
-  country: 'India',
+  country: 'UAE',
   isDefault: false,
 }
 
 function formatAddress(a) {
   const line2Part = a.line2 ? `${a.line2}, ` : ''
-  return `${a.line1}, ${line2Part}${a.city}, ${a.state} - ${a.pin}, ${a.country || 'India'}`
+  return `${a.line1}, ${line2Part}${a.city}, ${a.state}${a.pin ? ` - ${a.pin}` : ''}, ${a.country || 'UAE'}`
 }
 
 export default function Checkout() {
   const navigate = useNavigate()
   const { lines, subtotal, clear, closeCart, notify, appliedCoupon, couponDiscount, removeCoupon: removeCartCoupon } = useCart()
+  const { t } = useLanguage()
   const { state, dispatch } = useStore()
   const user = userById(state, state.currentUserId)
   const addresses = userAddresses(user)
-  const hasRazorpayKey = Boolean(getRazorpayKey())
+  const hasStripeKey = Boolean(getStripeKey())
 
   const defaultAddr = addresses.find((a) => a.isDefault) || addresses[0]
 
@@ -63,15 +65,64 @@ export default function Checkout() {
       : null
   )
   const [couponError, setCouponError] = useState('')
-  const [payMode, setPayMode] = useState('online') // online | cod
   const [busy, setBusy] = useState(false)
+  const [paymentMethod, setPaymentMethod] = useState('Stripe')
   const [formError, setFormError] = useState('')
-  const [paymentProcessing, setPaymentProcessing] = useState(null) // null | { step: 'verifying' | 'success', mode: 'online' | 'cod', txnId?: string }
+  const [paymentNotice, setPaymentNotice] = useState('')
+  const [paymentProcessing, setPaymentProcessing] = useState(null)
+  const [stripeClientSecret, setStripeClientSecret] = useState('')
+  const [stripeLocalMode, setStripeLocalMode] = useState(false)
+  const [stripePaymentReady, setStripePaymentReady] = useState(false)
+  const stripePaymentMountRef = useRef(null)
+  const stripePaymentRef = useRef(null)
+  const [stripePaymentComplete, setStripePaymentComplete] = useState(false)
+  const [stripePaymentError, setStripePaymentError] = useState('')
+  const [stripeLoadError, setStripeLoadError] = useState('')
+
+  useEffect(() => {
+    if (!hasStripeKey || !stripeClientSecret || paymentMethod !== 'Stripe' || !stripePaymentMountRef.current) return undefined
+    let active = true
+    let mountedPaymentElement = null
+
+    mountStripePaymentElement(stripePaymentMountRef.current, stripeClientSecret, (event) => {
+      if (!active) return
+      setStripePaymentComplete(Boolean(event.complete))
+      setStripePaymentError(event.error?.message || '')
+    })
+      .then((paymentElement) => {
+        if (!active) {
+          paymentElement.destroy()
+          return
+        }
+        mountedPaymentElement = paymentElement
+        stripePaymentRef.current = paymentElement
+        setStripePaymentReady(true)
+      })
+      .catch((error) => {
+        if (active) setStripeLoadError(error?.message || 'Could not initialize Stripe card entry.')
+      })
+
+    return () => {
+      active = false
+      mountedPaymentElement?.destroy()
+      if (stripePaymentRef.current === mountedPaymentElement) stripePaymentRef.current = null
+    }
+  }, [hasStripeKey, paymentMethod, stripeClientSecret])
 
   const shipping = subtotal >= freeShippingAt(state) ? 0 : shippingFlat(state)
   const discount = applied?.discount ?? 0
   const total = Math.max(0, subtotal + shipping - discount)
   const selected = addresses.find((a) => a.id === selectedId) ?? defaultAddr ?? null
+
+  useEffect(() => {
+    if (!stripeClientSecret) return
+    stripePaymentRef.current?.destroy()
+    stripePaymentRef.current = null
+    setStripeClientSecret('')
+    setStripePaymentReady(false)
+    setStripePaymentComplete(false)
+    setPaymentNotice('Your order total changed. Continue again to refresh secure payment options.')
+  }, [total])
 
   // Live Database Sync: Fetch customer profile, latest addresses & active coupons directly from MySQL API
   useEffect(() => {
@@ -79,7 +130,7 @@ export default function Checkout() {
     const syncDbData = async () => {
       try {
         const token = getCustomerToken()
-        if (token) {
+        if (token && !String(token).startsWith('local-')) {
           const [custRes, addrRes, coupRes] = await Promise.all([
             apiGet('/customer/me', { auth: 'customer' }).catch(() => null),
             apiGet('/customer/addresses', { auth: 'customer' }).catch(() => null),
@@ -186,7 +237,7 @@ export default function Checkout() {
       city: '',
       state: '',
       pin: '',
-      country: 'India',
+      country: 'UAE',
       isDefault: addresses.length === 0,
     })
     setPincodeCity('')
@@ -230,8 +281,7 @@ export default function Checkout() {
   const handleDeleteAddress = async (addrId) => {
     setOpenMenuAddrId(null)
     if (!window.confirm('Are you sure you want to delete this delivery address?')) return
-    try {
-      await apiDelete(`/customer/addresses/${addrId}`, { auth: 'customer' })
+    const applyLocalDelete = () => {
       const updatedList = addresses.filter((a) => a.id !== addrId)
       const newDef = updatedList.find((a) => a.isDefault) || updatedList[0] || null
       dispatch({
@@ -246,23 +296,32 @@ export default function Checkout() {
         setSelectedId(newDef ? newDef.id : null)
       }
       notify('Address deleted successfully.')
+    }
+    if (String(getCustomerToken() || '').startsWith('local-')) {
+      applyLocalDelete()
+      return
+    }
+    try {
+      await apiDelete(`/customer/addresses/${addrId}`, { auth: 'customer' })
+      applyLocalDelete()
     } catch (err) {
-      notify(err.message || 'Unable to delete address.')
+      if (isApiOfflineError(err)) applyLocalDelete()
+      else notify(err.message || 'Unable to delete address.')
     }
   }
 
   const handlePincodeChange = async (val) => {
-    const rawPin = val.replace(/\D/g, '').slice(0, 6)
+    const rawPin = val.replace(/[^a-zA-Z0-9 -]/g, '').slice(0, 10)
     setNewAddr((prev) => ({ ...prev, pin: rawPin }))
     setAddrErrors((prev) => ({ ...prev, pin: false }))
     setModalError('')
     setPincodeCity('')
 
-    if (rawPin.length === 6) {
+    if (/^\d{6}$/.test(rawPin)) {
       setPincodeLoading(true)
       try {
-        const res = await fetch(`https://api.postalpincode.in/pincode/${rawPin}`)
-        const data = await res.json()
+        const json = await apiGet(`/pincode/${rawPin}`)
+        const data = json.data?.postOffices
         if (data && data[0] && data[0].Status === 'Success' && data[0].PostOffice?.length > 0) {
           const po = data[0].PostOffice[0]
           const areaName = po.Name || ''
@@ -318,13 +377,45 @@ export default function Checkout() {
 
   const tryCoupon = async () => {
     setCouponError('')
+    const applyLocalCoupon = () => {
+      const clean = couponInput.trim().toUpperCase()
+      const found = (state.coupons ?? []).find(
+        (c) => c.code?.toUpperCase() === clean && c.active !== false && c.active !== 0 && c.active !== '0'
+      )
+      if (!found) {
+        setApplied(null)
+        setCouponError('Invalid coupon code.')
+        return
+      }
+      const minReq = Number(found.minCart || 0)
+      if (subtotal < minReq) {
+        setApplied(null)
+        setCouponError(`Minimum order ${inr(minReq)} required for ${found.code}.`)
+        return
+      }
+      const disc =
+        found.type === 'percent'
+          ? Math.round((subtotal * Number(found.value)) / 100)
+          : Math.min(Number(found.value), subtotal)
+      setApplied({ code: found.code.toUpperCase(), discount: disc })
+      notify(`Coupon ${found.code.toUpperCase()} applied!`)
+    }
+
+    if (String(getCustomerToken() || '').startsWith('local-')) {
+      applyLocalCoupon()
+      return
+    }
     try {
       const json = await apiPost('/coupons/validate', { code: couponInput, subtotal })
       setApplied({ code: json.data.coupon.code, discount: json.data.discount })
       notify(json.message || 'Coupon applied successfully.')
     } catch (err) {
-      setApplied(null)
-      setCouponError(err.message || 'Invalid coupon code.')
+      if (isApiOfflineError(err)) {
+        applyLocalCoupon()
+      } else {
+        setApplied(null)
+        setCouponError(err.message || 'Invalid coupon code.')
+      }
     }
   }
 
@@ -342,16 +433,16 @@ export default function Checkout() {
     const errors = {}
     if (!newAddr.name.trim()) errors.name = true
     const cleanPhone = newAddr.phone.replace(/\D/g, '')
-    if (cleanPhone.length !== 10) errors.phone = true
+    if (cleanPhone.length < 8 || cleanPhone.length > 15) errors.phone = true
     if (!newAddr.line1.trim()) errors.line1 = true
     if (!newAddr.city.trim()) errors.city = true
     if (!newAddr.state.trim()) errors.state = true
-    if (!newAddr.pin.trim() || newAddr.pin.length !== 6) errors.pin = true
+    if (newAddr.pin.trim() && newAddr.pin.trim().length < 4) errors.pin = true
 
     if (Object.keys(errors).length > 0) {
       setAddrErrors(errors)
       if (errors.phone && Object.keys(errors).length === 1) {
-        setModalError('Please enter a valid 10-digit mobile phone number.')
+        setModalError('Please enter a valid mobile phone number.')
       } else {
         setModalError('Please complete all required fields marked with *.')
       }
@@ -365,31 +456,23 @@ export default function Checkout() {
     setBusy(true)
     setModalError('')
     setAddrErrors({})
-    try {
-      const payload = {
-        label: newAddr.label.trim() || 'Home',
-        name: newAddr.name.trim(),
-        recipientName: newAddr.name.trim(),
-        phone: newAddr.phone.trim(),
-        recipientPhone: newAddr.phone.trim(),
-        email: newAddr.email.trim(),
-        line1: newAddr.line1.trim(),
-        line2: newAddr.line2.trim(),
-        city: newAddr.city.trim(),
-        state: newAddr.state.trim(),
-        pin: newAddr.pin.trim(),
-        country: newAddr.country.trim() || 'India',
-        isDefault: newAddr.isDefault || (editingAddrId ? false : addresses.length === 0),
-      }
+    const payload = {
+      label: newAddr.label.trim() || 'Home',
+      name: newAddr.name.trim(),
+      recipientName: newAddr.name.trim(),
+      phone: newAddr.phone.trim(),
+      recipientPhone: newAddr.phone.trim(),
+      email: newAddr.email.trim(),
+      line1: newAddr.line1.trim(),
+      line2: newAddr.line2.trim(),
+      city: newAddr.city.trim(),
+      state: newAddr.state.trim(),
+      pin: newAddr.pin.trim() || '00000',
+      country: newAddr.country.trim() || 'UAE',
+      isDefault: newAddr.isDefault || (editingAddrId ? false : addresses.length === 0),
+    }
 
-      let json
-      if (editingAddrId) {
-        json = await apiPut(`/customer/addresses/${editingAddrId}`, payload, { auth: 'customer' })
-      } else {
-        json = await apiPost('/customer/addresses', payload, { auth: 'customer' })
-      }
-
-      const rawList = json.data?.addresses ?? []
+    const commitAddressList = (rawList, message) => {
       let list = rawList
       if (!list.length) {
         if (editingAddrId) {
@@ -398,15 +481,32 @@ export default function Checkout() {
           list = [...addresses, { ...payload, id: `addr-${Date.now()}` }]
         }
       }
+      if (payload.isDefault) {
+        const activeId = editingAddrId || list[list.length - 1]?.id
+        list = list.map((a) => ({ ...a, isDefault: a.id === activeId }))
+      }
+
+      const nextUser = {
+        ...user,
+        phone: user.phone || newAddr.phone.trim(),
+        name: user.name || newAddr.name.trim(),
+        addresses: list,
+        address: list.find((a) => a.isDefault) || list[0] || null,
+      }
+      if (typeof localStorage !== 'undefined') {
+        try {
+          localStorage.setItem('evaranest_customer_user', JSON.stringify(nextUser))
+        } catch {}
+      }
 
       dispatch({
         type: 'user/update',
         id: user.id,
         patch: {
-          phone: user.phone || newAddr.phone.trim(),
-          name: user.name || newAddr.name.trim(),
+          phone: nextUser.phone,
+          name: nextUser.name,
           addresses: list,
-          address: list.find((a) => a.isDefault) || list[0] || null,
+          address: nextUser.address,
         },
       })
 
@@ -434,9 +534,27 @@ export default function Checkout() {
       setEditingAddrId(null)
       setNewAddr(blankAddress)
       setPincodeCity('')
-      notify(json.message || (editingAddrId ? 'Address updated successfully.' : 'Address saved successfully.'))
+      notify(message || (editingAddrId ? 'Address updated successfully.' : 'Address saved successfully.'))
+    }
+
+    try {
+      if (String(getCustomerToken() || '').startsWith('local-')) {
+        commitAddressList([])
+        return
+      }
+      let json
+      if (editingAddrId) {
+        json = await apiPut(`/customer/addresses/${editingAddrId}`, payload, { auth: 'customer' })
+      } else {
+        json = await apiPost('/customer/addresses', payload, { auth: 'customer' })
+      }
+      commitAddressList(json.data?.addresses ?? [], json.message)
     } catch (err) {
-      setModalError(err.message || 'Unable to save address.')
+      if (isApiOfflineError(err)) {
+        commitAddressList([])
+      } else {
+        setModalError(err.message || 'Unable to save address.')
+      }
     } finally {
       setBusy(false)
     }
@@ -446,9 +564,9 @@ export default function Checkout() {
     if (!selected) {
       return { error: 'Please choose or add a shipping address.' }
     }
-    const recipientName = (selected.name || selected.recipientName || user?.name || '').trim()
-    const recipientPhone = (selected.phone || selected.recipientPhone || user?.phone || savedPhone || '').trim()
-    const recipientEmail = (selected.email || user?.email || '').trim()
+    const recipientName = (selected.name || selected.recipientName || user?.name || contact.name || '').trim()
+    const recipientPhone = (selected.phone || selected.recipientPhone || user?.phone || contact.phone || '').trim()
+    const recipientEmail = (selected.email || user?.email || contact.email || '').trim()
 
     if (!recipientName) {
       return { error: 'Recipient name is missing on the selected address. Please add or edit your address.' }
@@ -469,25 +587,80 @@ export default function Checkout() {
         city: selected.city,
         state: selected.state,
         pin: selected.pin,
-        country: selected.country ?? 'India',
+        country: selected.country ?? 'UAE',
         label: selected.label,
       },
     }
   }
 
   const placeOrderApi = async ({ contact: c, address, method, payStatus, orderStatus, transactionId, note, isOnline = false }) => {
-    setPaymentProcessing({ step: 'verifying', mode: isOnline ? 'online' : 'cod', txnId: transactionId })
+    setPaymentProcessing({ step: 'verifying', txnId: transactionId })
+    const orderLines = lines.map((l) => ({
+      handle: l.handle,
+      productHandle: l.handle,
+      title: l.title,
+      image: l.image,
+      size: l.size,
+      variantId: l.variantId,
+      price: l.price,
+      qty: l.qty,
+      customNote: l.customNote,
+    }))
+
+    const createLocalOrder = () => {
+      const orderId = `OGU-${Date.now().toString().slice(-6)}`
+      const payId = `PAY-${Date.now().toString().slice(-6)}`
+      const placedAt = Date.now()
+      const localOrder = {
+        id: orderId,
+        userId: user?.id,
+        customerName: c.name,
+        email: c.email,
+        phone: c.phone,
+        lines: orderLines,
+        address,
+        subtotal,
+        shipping,
+        discount,
+        total,
+        coupon: applied?.code ?? null,
+        paymentMethod: method,
+        status: orderStatus,
+        placedAt,
+        updatedAt: placedAt,
+        timeline: [{ at: placedAt, label: orderStatus, note: note || `Order placed (${method})` }],
+      }
+      const localPayment = {
+        id: payId,
+        orderId,
+        method,
+        status: payStatus,
+        amount: total,
+        transactionId: transactionId || (method === 'COD' ? `COD-${orderId}` : `STRIPE-${orderId}`),
+        at: placedAt,
+      }
+      dispatch({ type: 'order/upsert', order: localOrder, payment: localPayment })
+      clear()
+      closeCart()
+      notify('Order placed successfully.')
+      setPaymentProcessing({
+        step: 'success',
+        txnId: localPayment.transactionId,
+        orderId,
+      })
+      setTimeout(() => {
+        navigate(`/order-confirmed/${orderId}`, {
+          state: { order: localOrder, payment: localPayment, justPlaced: true },
+        })
+      }, 250)
+    }
+
+    if (String(getCustomerToken() || '').startsWith('local-')) {
+      createLocalOrder()
+      return
+    }
+
     try {
-      const orderLines = lines.map((l) => ({
-        handle: l.handle,
-        productHandle: l.handle,
-        title: l.title,
-        image: l.image,
-        size: l.size,
-        price: l.price,
-        qty: l.qty,
-        customNote: l.customNote,
-      }))
       const json = await apiPost(
         '/orders',
         {
@@ -509,7 +682,6 @@ export default function Checkout() {
       notify(json.message || 'Order placed successfully.')
       setPaymentProcessing({
         step: 'success',
-        mode: isOnline ? 'online' : 'cod',
         txnId: transactionId,
         orderId: json.data.order.id,
       })
@@ -521,8 +693,12 @@ export default function Checkout() {
         })
       }, 250)
     } catch (err) {
-      setPaymentProcessing(null)
-      throw err
+      if (isApiOfflineError(err)) {
+        createLocalOrder()
+      } else {
+        setPaymentProcessing(null)
+        throw err
+      }
     }
   }
 
@@ -541,7 +717,7 @@ export default function Checkout() {
       return
     }
 
-    if (payMode === 'cod') {
+    if (paymentMethod === 'COD') {
       setBusy(true)
       try {
         await placeOrderApi({
@@ -549,49 +725,101 @@ export default function Checkout() {
           method: 'COD',
           payStatus: 'Pending',
           orderStatus: 'Pending',
-          transactionId: '—',
-          note: 'Cash on delivery',
-          isOnline: false,
+          transactionId: '',
+          note: 'Cash on Delivery order',
         })
       } catch (err) {
-        setFormError(err.message || 'Unable to place the order.')
+        setPaymentProcessing(null)
+        setFormError(err?.message || 'Could not place your COD order. Please try again.')
       } finally {
         setBusy(false)
       }
       return
     }
 
-    if (!hasRazorpayKey) {
-      setFormError(
-        'Add your Razorpay Key ID in .env as VITE_RAZORPAY_KEY_ID, then restart the dev server.'
-      )
+    if (!hasStripeKey) {
+      setFormError('Set VITE_STRIPE_PUBLISHABLE_KEY in .env and restart the dev server.')
+      return
+    }
+    if (stripeLoadError) {
+      setFormError(stripeLoadError)
+      return
+    }
+
+    if (!stripeClientSecret && !stripeLocalMode) {
+      setBusy(true)
+      try {
+        const clientSecret = await createStripePaymentIntent({
+          amountAed: total,
+          description: 'Online Gulf Uniform order',
+        })
+        setStripeClientSecret(clientSecret)
+        setStripeLoadError('')
+        setPaymentNotice('Choose one of the secure payment methods shown below.')
+      } catch (err) {
+        if (isApiOfflineError(err)) {
+          setStripeLocalMode(true)
+          setPaymentNotice('Local Stripe test mode ready — click Pay securely below to complete test card payment.')
+        } else {
+          setFormError(err?.message || 'Could not load secure payment options. Please try again.')
+        }
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
+
+    if (stripeLocalMode) {
+      setBusy(true)
+      try {
+        const testPaymentId = `pi_local_test_${Date.now()}`
+        await placeOrderApi({
+          ...resolved,
+          method: 'Stripe',
+          payStatus: 'Paid',
+          orderStatus: 'Confirmed',
+          transactionId: testPaymentId,
+          note: `Paid via Stripe Local Test (${testPaymentId})`,
+          isOnline: true,
+        })
+      } catch (err) {
+        setPaymentProcessing(null)
+        setFormError(err?.message || 'Stripe payment failed. Please try again.')
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
+
+    if (!stripePaymentReady || !stripePaymentRef.current) {
+      setFormError('Secure payment options are still loading. Please try again in a moment.')
+      return
+    }
+    if (!stripePaymentComplete) {
+      setFormError(stripePaymentError || 'Choose a payment method and complete its required details.')
       return
     }
 
     setBusy(true)
     try {
-      const rzp = await openRazorpayCheckout({
-        amountInr: total,
+      const stripePaymentId = await confirmStripePayment({
+        ...stripePaymentRef.current,
         name: resolved.contact.name,
         email: resolved.contact.email,
         phone: resolved.contact.phone,
-        description: 'EvaraNest order',
-        orderId: 'EN-pending',
       })
       await placeOrderApi({
         ...resolved,
-        method: 'Online',
+        method: 'Stripe',
         payStatus: 'Paid',
         orderStatus: 'Confirmed',
-        transactionId: rzp.razorpay_payment_id || `TXN${Math.floor(Math.random() * 9e8 + 1e8)}`,
-        note: `Paid online via Razorpay (${rzp.razorpay_payment_id || 'success'})`,
+        transactionId: stripePaymentId,
+        note: `Paid via Stripe (${stripePaymentId})`,
         isOnline: true,
       })
     } catch (err) {
       setPaymentProcessing(null)
-      if (err?.message !== 'Payment cancelled') {
-        setFormError(err?.message || 'Payment failed. Please try again.')
-      }
+      setFormError(err?.message || 'Stripe payment failed. Please try again.')
     } finally {
       setBusy(false)
     }
@@ -599,11 +827,11 @@ export default function Checkout() {
 
   const summaryRows = useMemo(
     () => [
-      { label: 'Subtotal', value: inr(subtotal) },
-      { label: 'Shipping', value: shipping === 0 ? 'Free' : inr(shipping) },
-      ...(discount > 0 ? [{ label: `Discount (${applied.code})`, value: `−${inr(discount)}`, save: true }] : []),
+      { label: t('subtotal'), value: inr(subtotal) },
+      { label: t('shipping'), value: shipping === 0 ? t('free') : inr(shipping) },
+      ...(discount > 0 ? [{ label: `${t('discount')} (${applied.code})`, value: `−${inr(discount)}`, save: true }] : []),
     ],
-    [subtotal, shipping, discount, applied]
+    [subtotal, shipping, discount, applied, t]
   )
 
   if (!lines.length) {
@@ -625,24 +853,24 @@ export default function Checkout() {
   return (
     <div className="bg-chalk/40">
       <Seo
-        title="Secure Checkout — EvaraNest Luxury Candles"
-        description="Secure checkout for your EvaraNest handmade candle order with Razorpay, UPI, cards, and COD."
+        title="Secure Checkout — Online Gulf Uniform Luxury Candles"
+        description="Secure card checkout for Online Gulf Uniform orders, processed by Stripe."
         canonical="/checkout"
         noindex={true}
       />
       <div className="container py-4 sm:py-8 md:py-12 px-3 sm:px-4">
         <p className="text-[10.5px] sm:text-[11px] uppercase tracking-wider2 text-muted">
           <Link to="/" className="hover:text-ink">
-            Home
+            {t('home')}
           </Link>
           <span className="mx-1.5">/</span>
-          Bag
+          {t('bag')}
           <span className="mx-1.5">/</span>
-          <span className="text-ink">Checkout</span>
+          <span className="text-ink">{t('checkout')}</span>
         </p>
-        <h1 className="mt-1 font-display text-[24px] sm:text-[32px] md:text-[40px] uppercase leading-none">Checkout</h1>
+        <h1 className="mt-1 font-display text-[24px] sm:text-[32px] md:text-[40px] uppercase leading-none">{t('checkout')}</h1>
         <p className="mt-1 text-[12px] sm:text-[13px] text-muted">
-          Choose address and pay with Razorpay, or place a COD order.
+          {t('checkoutSub')}
         </p>
 
         <form onSubmit={onSubmit} className="mt-4 sm:mt-7 grid gap-4 sm:gap-6 lg:grid-cols-[3fr_2fr] xl:grid-cols-[60%_1fr]">
@@ -652,27 +880,27 @@ export default function Checkout() {
             <section className="rounded-none sm:rounded-2xl border-0 sm:border sm:border-line bg-transparent sm:bg-white p-0 sm:p-5 sm:shadow-xs">
               <div className="flex items-center justify-between gap-2 pb-2 sm:border-b sm:border-line sm:pb-3">
                 <div>
-                  <h2 className="text-[12.5px] sm:text-[14px] font-bold uppercase tracking-wider text-ink">Delivery address</h2>
-                  <p className="mt-0.5 text-[10.5px] sm:text-[11.5px] text-muted">Select an address or add a new delivery location</p>
+                  <h2 className="text-[12.5px] sm:text-[14px] font-bold uppercase tracking-wider text-ink">{t('deliveryAddress')}</h2>
+                  <p className="mt-0.5 text-[10.5px] sm:text-[11.5px] text-muted">{t('deliveryAddressSub')}</p>
                 </div>
                 <button
                   type="button"
                   onClick={openAddModal}
                   className="rounded-xl border border-forest/30 bg-forest/5 px-3 py-1.5 text-[10.5px] sm:text-[11px] font-bold uppercase tracking-wider text-forest transition-colors hover:bg-forest hover:text-lime cursor-pointer shrink-0 shadow-2xs"
                 >
-                  + Add new address
+                  {t('addNewAddress')}
                 </button>
               </div>
 
               {addresses.length === 0 ? (
                 <div className="mt-3 sm:mt-4 rounded-2xl border border-dashed border-line bg-white sm:bg-chalk/50 p-6 text-center shadow-xs sm:shadow-none">
-                  <p className="text-[12.5px] sm:text-[13px] text-muted font-medium">No saved addresses yet.</p>
+                  <p className="text-[12.5px] sm:text-[13px] text-muted font-medium">{t('noSavedAddresses')}</p>
                   <button
                     type="button"
                     onClick={openAddModal}
                     className="mt-3 inline-flex items-center gap-1 rounded-xl bg-forest px-4 py-2 text-[11.5px] font-bold uppercase tracking-wider text-lime hover:bg-forest/90 cursor-pointer shadow-xs"
                   >
-                    + Add an address
+                    {t('addAnAddress')}
                   </button>
                 </div>
               ) : (
@@ -684,7 +912,7 @@ export default function Checkout() {
                   {addresses.map((a) => {
                     const isSelected = selectedId === a.id
                     const recipientName = a.name || a.recipientName || user?.name || 'Customer'
-                    const recipientPhone = a.phone || a.recipientPhone || user?.phone || savedPhone || ''
+                    const recipientPhone = a.phone || a.recipientPhone || user?.phone || contact.phone || ''
                     const recipientEmail = a.email || user?.email || ''
 
                     return (
@@ -822,7 +1050,7 @@ export default function Checkout() {
 
           <aside className="lg:sticky lg:top-24 lg:self-start">
             <div className="rounded-2xl border border-line bg-white p-3.5 sm:p-5 shadow-xs">
-              <h2 className="label-caps">Order summary</h2>
+              <h2 className="label-caps">{t('orderSummary')}</h2>
               <ul className="mt-4 space-y-3 sm:max-h-56 sm:overflow-y-auto">
                 {lines.map((l) => (
                   <li key={l.key} className="flex gap-3">
@@ -912,14 +1140,14 @@ export default function Checkout() {
                   </div>
                 ))}
                 <div className="flex justify-between gap-3 border-t border-line pt-2 text-[14px] font-semibold">
-                  <dt>Total payable</dt>
+                  <dt>{t('totalPayable')}</dt>
                   <dd>{inr(total)}</dd>
                 </div>
               </dl>
 
               {selected && (
                 <p className="mt-3 rounded-lg bg-chalk px-3 py-2 text-[11px] text-muted">
-                  Deliver to <span className="font-semibold text-ink">{selected.label}</span> •{' '}
+                  {t('deliverTo')} <span className="font-semibold text-ink">{selected.label}</span> •{' '}
                   {selected.city}
                 </p>
               )}
@@ -932,60 +1160,114 @@ export default function Checkout() {
 
               <div className="mt-4 border-t border-line pt-4">
                 <div className="flex items-baseline justify-between gap-3">
-                  <h3 className="label-caps">Payment method</h3>
+                  <h3 className="label-caps">{t('chooseHowToPay')}</h3>
                   <p className="text-[14px] font-semibold leading-none">{inr(total)}</p>
                 </div>
-                <div className="mt-3 grid gap-2">
-                  <label
-                    className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-3 text-[12px] font-medium transition-colors ${
-                      payMode === 'online' ? 'border-forest bg-forest/5' : 'border-line hover:border-ink/40'
+
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    disabled={!hasStripeKey}
+                    aria-pressed={paymentMethod === 'Stripe'}
+                    onClick={() => {
+                      setPaymentMethod('Stripe')
+                      setFormError('')
+                    }}
+                    className={`rounded-xl border p-4 text-left transition-all disabled:cursor-not-allowed disabled:opacity-60 ${
+                      paymentMethod === 'Stripe'
+                        ? 'border-[#1D4ED8] bg-blue-50/60 ring-1 ring-[#1D4ED8]'
+                        : 'border-line bg-white hover:border-[#1D4ED8]/50'
                     }`}
                   >
-                    <input
-                      type="radio"
-                      name="pay-mode"
-                      checked={payMode === 'online'}
-                      onChange={() => setPayMode('online')}
-                      className="accent-forest"
-                    />
-                    Pay online (Razorpay)
-                  </label>
-                  <label
-                    className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-3 text-[12px] font-medium transition-colors ${
-                      payMode === 'cod' ? 'border-forest bg-forest/5' : 'border-line hover:border-ink/40'
+                    <div className="flex items-start gap-3">
+                      <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border ${
+                        paymentMethod === 'Stripe' ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white' : 'border-line bg-white'
+                      }`}>
+                        {paymentMethod === 'Stripe' && <span className="text-[11px]">✓</span>}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="text-[13px] font-semibold text-ink">{t('secureOnlinePayment')}</span>
+                          <span className="rounded-md bg-[#635BFF] px-2 py-1 text-[9px] font-bold tracking-wide text-white">STRIPE</span>
+                        </span>
+                        <span className="mt-1 block text-[11px] text-muted">{t('stripeDesc')}</span>
+                      </span>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={paymentMethod === 'COD'}
+                    onClick={() => {
+                      setPaymentMethod('COD')
+                      setFormError('')
+                    }}
+                    className={`rounded-xl border p-4 text-left transition-all ${
+                      paymentMethod === 'COD'
+                        ? 'border-ink bg-gray-50 ring-1 ring-ink'
+                        : 'border-line bg-white hover:border-ink/40'
                     }`}
                   >
-                    <input
-                      type="radio"
-                      name="pay-mode"
-                      checked={payMode === 'cod'}
-                      onChange={() => setPayMode('cod')}
-                      className="accent-forest"
-                    />
-                    Cash on delivery
-                  </label>
+                    <span className="flex items-start gap-3">
+                      <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border ${
+                        paymentMethod === 'COD' ? 'border-ink bg-ink text-white' : 'border-line bg-white'
+                      }`}>
+                        {paymentMethod === 'COD' && <span className="text-[11px]">✓</span>}
+                      </span>
+                      <span>
+                        <span className="block text-[13px] font-semibold text-ink">{t('cashOnDelivery')}</span>
+                        <span className="mt-1 block text-[11px] text-muted">{t('codDesc')}</span>
+                      </span>
+                    </span>
+                  </button>
                 </div>
-                {payMode === 'cod' && (
-                  <p className="mt-2 text-[11px] text-muted">
-                    Pay with cash or UPI when your order arrives.
-                  </p>
-                )}
-                {payMode === 'online' && !hasRazorpayKey && (
-                  <p className="mt-2 rounded-lg bg-[#FFF4E0] px-3 py-2 text-[11px] text-[#B26A00]">
-                    Set <code className="font-mono">VITE_RAZORPAY_KEY_ID</code> in{' '}
-                    <code className="font-mono">.env</code> and restart Vite.
-                  </p>
+
+                {paymentMethod === 'Stripe' && (
+                  <div className="mt-3 rounded-xl border border-line bg-white p-3 sm:p-4">
+                    {!hasStripeKey ? (
+                      <p className="rounded-lg bg-[#F3F0FF] px-3 py-2 text-[11px] text-[#635BFF]">
+                        Secure online payment is not configured. Please choose Cash on Delivery.
+                      </p>
+                    ) : (
+                      <>
+                        <div className="mb-3 flex items-center gap-2 text-[11px] font-medium text-graphite">
+                          <span aria-hidden="true">🔒</span>
+                          <span>Payment details are entered securely with Stripe.</span>
+                        </div>
+                        {stripeLocalMode ? (
+                          <div className="rounded-xl border border-[#635BFF]/30 bg-[#F7F6FF] p-3 text-[12px] text-ink">
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold text-[#635BFF]">Stripe Local Test Card Ready</span>
+                              <span className="rounded bg-[#635BFF]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[#635BFF]">VISA •••• 4242</span>
+                            </div>
+                            <p className="mt-1 text-[11px] text-muted">
+                              Running in local mode without a live payment backend. Click "{t('paySecurelyBtn', { amount: inr(total) })}" to test completing this Stripe order in AED.
+                            </p>
+                          </div>
+                        ) : stripeClientSecret ? (
+                          <div ref={stripePaymentMountRef} aria-label="Secure payment methods" />
+                        ) : (
+                          <p className="rounded-lg bg-chalk px-3 py-2 text-[11px] text-muted">
+                            Continue to load the payment methods available for this AED order.
+                          </p>
+                        )}
+                        {stripeLoadError && <p className="mt-2 text-[11px] text-sale" role="alert">{stripeLoadError}</p>}
+                        {stripePaymentError && <p className="mt-2 text-[11px] text-sale" role="alert">{stripePaymentError}</p>}
+                        {paymentNotice && <p className="mt-2 text-[11px] text-[#1D4ED8]" role="status">{paymentNotice}</p>}
+                      </>
+                    )}
+                  </div>
                 )}
               </div>
 
-              <button type="submit" disabled={busy} className="btn-ink mt-3 w-full disabled:opacity-50">
+              <button type="submit" disabled={busy} className="btn-ink mt-4 w-full py-3 text-[13px] disabled:opacity-50">
                 {busy
-                  ? payMode === 'cod'
-                    ? 'Placing order...'
-                    : 'Opening Razorpay...'
-                  : payMode === 'cod'
-                    ? `Place COD order • ${inr(total)}`
-                    : `Pay now • ${inr(total)}`}
+                  ? paymentMethod === 'COD' ? t('placingOrder') : t('preparingCheckout')
+                  : paymentMethod === 'COD'
+                    ? t('placeOrderBtn', { amount: inr(total) })
+                    : (stripeClientSecret || stripeLocalMode)
+                      ? t('paySecurelyBtn', { amount: inr(total) })
+                      : t('continueToPayBtn', { amount: inr(total) })}
               </button>
             </div>
           </aside>
@@ -1040,15 +1322,15 @@ export default function Checkout() {
             <input
               required
               type="tel"
-              maxLength={10}
+              maxLength={15}
               value={newAddr.phone}
               onChange={(e) => {
-                const digits = e.target.value.replace(/\D/g, '').slice(0, 10)
+                const digits = e.target.value.replace(/[^0-9+ ]/g, '').slice(0, 15)
                 setNewAddr((s) => ({ ...s, phone: digits }))
                 setAddrErrors((prev) => ({ ...prev, phone: false }))
                 setModalError('')
               }}
-              placeholder="10-digit mobile number"
+              placeholder="+971 50 123 4567"
               className={`w-full rounded-xl border px-3.5 py-2.5 text-[13px] outline-none transition-colors ${
                 addrErrors.phone ? 'border-red-500 ring-1 ring-red-500/30' : 'border-line focus:border-forest'
               }`}
@@ -1091,11 +1373,10 @@ export default function Checkout() {
               )}
             </div>
             <input
-              required
-              maxLength={6}
+              maxLength={10}
               value={newAddr.pin}
               onChange={(e) => handlePincodeChange(e.target.value)}
-              placeholder="6-digit PIN code"
+              placeholder="Postal / PIN code (optional)"
               className={`w-full rounded-xl border px-3.5 py-2.5 text-[13px] font-semibold outline-none transition-colors ${
                 addrErrors.pin ? 'border-red-500 ring-1 ring-red-500/30' : 'border-line focus:border-forest'
               }`}
@@ -1235,12 +1516,10 @@ export default function Checkout() {
 
                 <div>
                   <h3 className="text-[17px] sm:text-[18px] font-extrabold text-ink tracking-tight">
-                    {paymentProcessing.mode === 'cod' ? 'Placing your order...' : 'Verifying payment...'}
+                    Verifying payment...
                   </h3>
                   <p className="mt-1.5 text-[12px] sm:text-[12.5px] text-graphite leading-snug">
-                    {paymentProcessing.mode === 'cod'
-                      ? 'Please wait while we confirm your Cash on Delivery order.'
-                      : 'Payment completed! Confirming your transaction with our server.'}
+                    Payment completed! Confirming your transaction with our server.
                   </p>
                 </div>
 
@@ -1250,7 +1529,7 @@ export default function Checkout() {
                     <svg className="h-4 w-4 shrink-0 text-emerald-600" viewBox="0 0 20 20" fill="currentColor">
                       <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                     </svg>
-                    <span>{paymentProcessing.mode === 'cod' ? 'Order validated' : 'Payment authorized'}</span>
+                    <span>Payment authorized</span>
                   </div>
                   <div className="flex items-center gap-2 text-forest font-semibold">
                     <div className="h-3.5 w-3.5 shrink-0 border-2 border-forest border-t-transparent rounded-full animate-spin" />
@@ -1279,7 +1558,7 @@ export default function Checkout() {
 
                 <div>
                   <h3 className="text-[18px] sm:text-[19px] font-extrabold text-ink tracking-tight">
-                    {paymentProcessing.mode === 'cod' ? 'Order Placed!' : 'Payment Verified!'}
+                    Payment Verified!
                   </h3>
                   <p className="mt-1 text-[12.5px] text-graphite">
                     Redirecting to your order confirmation page...

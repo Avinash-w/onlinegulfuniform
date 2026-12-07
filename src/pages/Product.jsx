@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import AmazonTrustStrip from '../components/AmazonTrustStrip'
 import ProductRail from '../components/ProductRail'
 import Seo from '../components/Seo'
-import { useCart } from '../context/CartContext'
+import { useCart, inr } from '../context/CartContext'
 import { useLanguage } from '../context/LanguageContext'
 import { useStore } from '../store/StoreContext.jsx'
 import { allProducts, isCustomProduct, productByHandle } from '../store/selectors.js'
@@ -11,10 +11,10 @@ import { Share, Whatsapp } from '../components/icons'
 
 export default function Product() {
   const { handle } = useParams()
-  const { state } = useStore()
+  const { state, dispatch } = useStore()
   const catalogue = allProducts(state)
-  const product = productByHandle(state, handle) ?? catalogue[0]
-  const { lines = [], add } = useCart()
+  const product = productByHandle(state, handle)
+  const { lines = [], add, notify } = useCart()
   const { t, lang } = useLanguage()
   const navigate = useNavigate()
 
@@ -25,8 +25,9 @@ export default function Product() {
   const [qty, setQty] = useState(1)
   const [customNote, setCustomNote] = useState('')
   const [noteError, setNoteError] = useState('')
-  const [isWishlisted, setIsWishlisted] = useState(false)
+  const [choiceError, setChoiceError] = useState('')
   const [copiedLink, setCopiedLink] = useState(false)
+  const isWishlisted = Boolean(product && state.wishlist.includes(product.handle))
 
   const sizeRef = useRef(null)
   const noteRef = useRef(null)
@@ -36,6 +37,7 @@ export default function Product() {
     setSize(null)
     setCustomNote('')
     setNoteError('')
+    setChoiceError('')
     window.scrollTo({ top: 0 })
   }, [handle])
 
@@ -58,7 +60,7 @@ export default function Product() {
   const whatsappBulkUrl = useMemo(() => {
     const phone = '8546063989'
     const productUrl = typeof window !== 'undefined' ? window.location.href : ''
-    const text = `Hi EvaraNest, I want to inquire about a Bulk Order on Amazon Store for:\n*${product?.title || ''}*\nPrice: ₹${product?.price || 0}\nSKU: ${product?.sku || 'N/A'}\nLink: ${productUrl}`
+    const text = `Hi Online Gulf Uniform, I want to inquire about a Bulk Order on Amazon Store for:\n*${product?.title || ''}*\nPrice: AED ${product?.price || 0}\nSKU: ${product?.sku || 'N/A'}\nLink: ${productUrl}`
     return `https://api.whatsapp.com/send?phone=91${phone}&text=${encodeURIComponent(text)}`
   }, [product])
 
@@ -81,7 +83,7 @@ export default function Product() {
   if (!product) {
     return (
       <div className="container py-20 text-center bg-white">
-        <p className="font-sans text-2xl font-bold text-slate-800">Product not found</p>
+        <p className="font-sans text-2xl font-bold text-slate-800">{t('productNotFound')}</p>
         <Link to="/" className="mt-6 inline-block rounded bg-[#1D4ED8] px-6 py-2 text-xs font-bold text-white shadow">
           {t('home')}
         </Link>
@@ -93,10 +95,16 @@ export default function Product() {
   const fragranceOptions = product.fragrances ?? []
   const hasChoices = colorOptions.length > 0 || fragranceOptions.length > 0
   const needsSize = (product.sizes?.length ?? 0) > 0
-  const pendingChoice = hasChoices
-    ? (colorOptions.length > 0 && !colour) || (fragranceOptions.length > 0 && !fragrance)
-    : needsSize && !size
-  const choiceSize = [colour, fragrance].filter(Boolean).join(' · ')
+  const variants = state.variants.filter((variant) => variant.productHandle === product.handle)
+  const selectedVariant = variants.find(
+    (variant) =>
+      (needsSize ? String(variant.size) === String(size) : true) &&
+      (!colour || variant.color === colour)
+  )
+  const pendingChoice =
+    (needsSize && !size) ||
+    (colorOptions.length > 0 && !colour) ||
+    (fragranceOptions.length > 0 && !fragrance)
   const isCustom = isCustomProduct(product)
 
   const discountPercent = product.compareAt && product.compareAt > product.price
@@ -107,23 +115,38 @@ export default function Product() {
 
   const addToBag = (redirect = false) => {
     if (pendingChoice) {
+      setChoiceError(t('sizeChoiceError'))
+      sizeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      return
+    }
+    if (selectedVariant && selectedVariant.stock < qty) {
+      setChoiceError(t('stockChoiceError'))
+      sizeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      return
+    }
+    if (variants.length && (needsSize || colorOptions.length > 0) && !selectedVariant) {
+      setChoiceError(t('variantChoiceError'))
       sizeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
       return
     }
     if (isCustom && !customNote.trim()) {
-      setNoteError('Please enter your customization requirements.')
+      setNoteError(t('noteRequiredError'))
       noteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
       return
     }
+    setChoiceError('')
     setNoteError('')
     for (let k = 0; k < qty; k++) {
       add({
         handle: product.handle,
         title: product.title,
         image: product.images[0],
-        price: product.price,
-        compareAt: product.compareAt,
-        size: hasChoices ? choiceSize : needsSize ? size : 'Standard',
+        price: selectedVariant?.price ?? product.price,
+        compareAt: selectedVariant?.compareAt ?? product.compareAt,
+        size: selectedVariant?.size ?? size ?? 'Standard',
+        variantId: selectedVariant?.id,
+        color: colour || selectedVariant?.color,
+        fragrance,
         customNote: isCustom ? customNote.trim() : undefined,
       })
     }
@@ -193,10 +216,10 @@ export default function Product() {
         <div className="container flex items-center gap-1.5 px-4 overflow-x-auto whitespace-nowrap">
           <Link to="/" className="hover:text-[#1D4ED8]">{t('home')}</Link>
           <span>›</span>
-          <Link to="/collections/all-products" className="hover:text-[#1D4ED8]">Uniforms</Link>
+          <Link to="/collections/all-products" className="hover:text-[#1D4ED8]">{t('uniforms')}</Link>
           <span>›</span>
           <Link to={`/collections/${product.category ? product.category.toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'boys'}`} className="hover:text-[#1D4ED8]">
-            {product.category || 'Uniforms'}
+            {t(product.category || 'uniforms')}
           </Link>
           <span>›</span>
           <span className="truncate text-slate-700 font-medium">{product.title}</span>
@@ -253,7 +276,7 @@ export default function Product() {
                   </button>
                   {copiedLink && (
                     <div className="absolute right-2 top-12 rounded bg-black/80 px-2 py-1 text-[10px] text-white">
-                      Link copied!
+                      {t('linkCopied')}
                     </div>
                   )}
                 </div>
@@ -314,14 +337,14 @@ export default function Product() {
                   -{discountPercent}%
                 </span>
                 <div className="flex items-start">
-                  <span className="text-xs font-semibold text-slate-800">₹</span>
                   <span className="text-3xl font-bold leading-none text-slate-900">
-                    {product.price}
+                    {inr(product.price)}
                   </span>
                 </div>
+                
               </div>
               <div className="mt-1 text-xs text-slate-500">
-                {t('mrp')} <span className="line-through">₹{mrp}</span>
+                {t('mrp')} <span className="line-through">{inr(mrp)}</span>
               </div>
               <div className="mt-0.5 text-xs text-slate-600">
                 {t('inclusiveTaxes')}
@@ -329,26 +352,44 @@ export default function Product() {
               <div className="mt-1 text-xs text-slate-800 font-medium">
                 {t('emiStarts')}
               </div>
+              {/* size  */}
+               {needsSize && (
+                  <div ref={sizeRef}>
+                    <span className="text-xs font-bold text-slate-900">
+                      {t('size')}: <span className="font-normal text-slate-600">{size || t('selectOption')}</span>
+                    </span>
+                    <div className="mt-1.5 flex flex-wrap gap-2">
+                      {product.sizes.map((option) => {
+                        const optionVariant = variants.find((variant) => String(variant.size) === String(option))
+                        const unavailable = optionVariant && optionVariant.stock <= 0
+                        return (
+                        <button
+                          key={option}
+                          type="button"
+                          disabled={unavailable}
+                          onClick={() => {
+                            setSize(option)
+                            setChoiceError('')
+                          }}
+                          aria-pressed={size === option}
+                          className={`min-w-10 rounded border px-3 py-1.5 text-xs font-medium transition-all ${
+                            size === option
+                              ? 'border-[#1D4ED8] bg-blue-50/70 ring-1 ring-[#1D4ED8] font-bold text-[#1D4ED8]'
+                              : unavailable
+                                ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through'
+                                : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'
+                          }`}
+                        >
+                          {option}
+                        </button>
+                      )})}
+                    </div>
+                    {choiceError && <p className="mt-2 text-xs font-medium text-red-600" role="alert">{choiceError}</p>}
+                  </div>
+                )}
             </div>
 
-            {/* Offers Cards */}
-            <div className="mt-4 rounded-lg border border-blue-100 bg-blue-50/40 p-3">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B2545]">
-                <span>🏷️ {t('offers')}</span>
-              </div>
-              <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
-                <div className="rounded border border-slate-200 bg-white p-2">
-                  <p className="font-bold text-slate-900">{t('bankOffer')}</p>
-                  <p className="text-slate-600 line-clamp-2">{t('bankOfferDesc')}</p>
-                  <span className="text-[#1D4ED8] font-semibold">1 offer ›</span>
-                </div>
-                <div className="rounded border border-slate-200 bg-white p-2">
-                  <p className="font-bold text-slate-900">{t('partnerOffer')}</p>
-                  <p className="text-slate-600 line-clamp-2">{t('partnerOfferDesc')}</p>
-                  <span className="text-[#1D4ED8] font-semibold">1 offer ›</span>
-                </div>
-              </div>
-            </div>
+            
 
             {/* 4 Service Guarantee Badges */}
             <div className="mt-4 grid grid-cols-4 gap-2 border-y border-slate-200 py-3 text-center text-[10.5px] text-slate-700">
@@ -368,21 +409,25 @@ export default function Product() {
                 <span className="text-lg">🔒</span>
                 <span>{t('secureTransaction')}</span>
               </div>
+              
             </div>
 
             {/* Variants Selector */}
-            {hasChoices && (
+            {(hasChoices || needsSize) && (
               <div className="mt-4 space-y-3" ref={sizeRef}>
                 {colorOptions.length > 0 && (
                   <div>
                     <span className="text-xs font-bold text-slate-900">
-                      {t('colour')}: <span className="font-normal text-slate-600">{colour || 'Select'}</span>
+                      {t('colour')}: <span className="font-normal text-slate-600">{colour || t('selectOption')}</span>
                     </span>
                     <div className="mt-1.5 flex flex-wrap gap-2">
                       {colorOptions.map((c) => (
                         <button
                           key={c}
-                          onClick={() => setColour(c)}
+                          onClick={() => {
+                            setColour(c)
+                            setChoiceError('')
+                          }}
                           className={`rounded border px-3 py-1.5 text-xs font-medium transition-all ${
                             colour === c
                               ? 'border-[#1D4ED8] bg-blue-50/70 ring-1 ring-[#1D4ED8] font-bold text-[#1D4ED8]'
@@ -399,13 +444,16 @@ export default function Product() {
                 {fragranceOptions.length > 0 && (
                   <div>
                     <span className="text-xs font-bold text-slate-900">
-                      {t('fragrance')}: <span className="font-normal text-slate-600">{fragrance || 'Select'}</span>
+                      {t('fragrance')}: <span className="font-normal text-slate-600">{fragrance || t('selectOption')}</span>
                     </span>
                     <div className="mt-1.5 flex flex-wrap gap-2">
                       {fragranceOptions.map((f) => (
                         <button
                           key={f}
-                          onClick={() => setFragrance(f)}
+                          onClick={() => {
+                            setFragrance(f)
+                            setChoiceError('')
+                          }}
                           className={`rounded border px-3 py-1.5 text-xs font-medium transition-all ${
                             fragrance === f
                               ? 'border-[#1D4ED8] bg-blue-50/70 ring-1 ring-[#1D4ED8] font-bold text-[#1D4ED8]'
@@ -418,6 +466,9 @@ export default function Product() {
                     </div>
                   </div>
                 )}
+
+                {choiceError && !needsSize && <p className="text-xs font-medium text-red-600" role="alert">{choiceError}</p>}
+               
               </div>
             )}
 
@@ -425,13 +476,13 @@ export default function Product() {
             {isCustom && (
               <div ref={noteRef} className="mt-4 rounded border border-blue-200 bg-blue-50/40 p-3">
                 <label className="text-xs font-bold text-slate-900">
-                  Customization Instructions <span className="text-red-600">*</span>
+                  {t('customInstructions')} <span className="text-red-600">*</span>
                 </label>
                 <textarea
                   rows={2}
                   value={customNote}
                   onChange={(e) => setCustomNote(e.target.value)}
-                  placeholder="Enter name, message or monogram..."
+                  placeholder={t('customPlaceholder')}
                   className="mt-1.5 w-full rounded border border-slate-300 p-2 text-xs outline-none focus:border-[#1D4ED8]"
                 />
                 {noteError && <p className="mt-1 text-xs text-red-600">{noteError}</p>}
@@ -474,13 +525,12 @@ export default function Product() {
             <div className="sticky top-20 rounded-lg border border-slate-300 bg-white p-4 shadow-sm">
               {/* Buy Box Price */}
               <div className="flex items-baseline">
-                <span className="text-xs font-semibold text-slate-800">₹</span>
-                <span className="text-2xl font-bold text-slate-900">{product.price}.00</span>
+                <span className="text-2xl font-bold text-slate-900">{inr(product.price)}</span>
               </div>
 
               {/* Delivery Speed */}
               <div className="mt-2 text-xs text-slate-700">
-                <span className="font-bold text-slate-900">{t('freeDelivery')}</span> <b>Tomorrow, by 2 PM</b>. Order within <span className="text-emerald-700 font-semibold">3 hrs 45 mins</span>.
+                <span className="font-bold text-slate-900">{t('freeDelivery')}</span> <b>{t('tomorrowDelivery')}</b>.
               </div>
 
               {/* Deliver to Address */}
@@ -532,11 +582,11 @@ export default function Product() {
               <div className="mt-4 space-y-1 text-[11px] text-slate-600 border-t border-slate-100 pt-3">
                 <div className="flex justify-between">
                   <span className="text-slate-500">{t('shipsFrom')}</span>
-                  <span className="font-medium text-slate-900">EvaraNest Fulfillment</span>
+                  <span className="font-medium text-slate-900">{t('ogFulfillment')}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">{t('soldBy')}</span>
-                  <span className="font-medium text-[#1D4ED8]">EvaraNest Direct (4.9 ★)</span>
+                  <span className="font-medium text-[#1D4ED8]">{t('ogDirect')}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">{t('payment')}</span>
@@ -554,7 +604,10 @@ export default function Product() {
               <div className="mt-4 border-t border-slate-200 pt-3">
                 <button
                   type="button"
-                  onClick={() => setIsWishlisted((w) => !w)}
+                  onClick={() => {
+                    dispatch({ type: 'wishlist/toggle', handle: product.handle })
+                    notify?.(isWishlisted ? 'Removed from wishlist.' : 'Added to wishlist.')
+                  }}
                   className="w-full rounded-md border border-slate-300 bg-white py-1.5 text-xs font-medium text-slate-800 shadow-xs hover:bg-slate-50"
                 >
                   {isWishlisted ? t('addedToWishList') : t('addToWishList')}
@@ -602,7 +655,7 @@ export default function Product() {
                   { star: 1, pct: 2 },
                 ].map((row) => (
                   <div key={row.star} className="flex items-center gap-2">
-                    <span className="w-12 text-[#1D4ED8] hover:underline cursor-pointer">{row.star} star</span>
+                    <span className="w-12 text-[#1D4ED8] hover:underline cursor-pointer">{t('starLabel', { star: row.star })}</span>
                     <div className="h-4 flex-1 overflow-hidden rounded bg-slate-200">
                       <div className="h-full bg-[#1D4ED8]" style={{ width: `${row.pct}%` }} />
                     </div>
@@ -641,7 +694,7 @@ export default function Product() {
                       <span className="font-bold text-slate-900">{rev.headline}</span>
                     </div>
                     <div className="text-[11px] text-slate-500">
-                      Reviewed on {rev.date}
+                      {t('reviewedOn', { date: rev.date })}
                     </div>
                     {rev.verified && (
                       <span className="text-[11px] font-bold text-[#c45500]">

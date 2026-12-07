@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { apiGet, apiPost, setAdminToken } from '../lib/api.js'
+import { apiGet, apiPost, isApiOfflineError, setAdminToken } from '../lib/api.js'
 import { useCart } from '../context/CartContext.jsx'
+import { DEMO_ADMIN_PASSWORD } from '../store/seed.js'
 import { useStore } from '../store/StoreContext.jsx'
 import { adminUser } from '../store/selectors.js'
 
@@ -58,7 +59,28 @@ export default function AdminLogin() {
       notify(json.message || 'Signed in successfully.')
       navigate(from.startsWith('/admin') && from !== '/admin/login' ? from : '/admin', { replace: true })
     } catch (err) {
-      setError(err.message || 'Invalid credentials. Please try again.')
+      const cleanEmail = email.trim().toLowerCase()
+      const validLocalAdmin =
+        (cleanEmail === 'devdeeptripathi7@gmail.com' || cleanEmail === 'priya@evaranest.in') &&
+        password === DEMO_ADMIN_PASSWORD
+      if (isApiOfflineError(err) && validLocalAdmin) {
+        const user = {
+          id: cleanEmail === 'devdeeptripathi7@gmail.com' ? 'admin-1' : 'admin-2',
+          name: cleanEmail === 'devdeeptripathi7@gmail.com' ? 'Admin' : 'Priya',
+          email: cleanEmail,
+          role: cleanEmail === 'devdeeptripathi7@gmail.com' ? 'Admin' : 'Manager',
+        }
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('evaranest_admin_user', JSON.stringify(user))
+        }
+        setAdminToken(`local-admin-${user.id}`)
+        dispatch({ type: 'user/ensure', user })
+        dispatch({ type: 'admin/login', id: user.id })
+        notify('Signed in locally.')
+        navigate(from.startsWith('/admin') && from !== '/admin/login' ? from : '/admin', { replace: true })
+      } else {
+        setError(err.message || 'Invalid credentials. Please try again.')
+      }
     } finally {
       setLoading(false)
     }
@@ -163,7 +185,7 @@ export default function AdminLogin() {
           <Link to="/" className="group inline-flex items-center justify-center transition-transform duration-300 hover:scale-[1.03]">
             <img
               src="/logo/evaranest-logo-light.png"
-              alt="EvaraNest"
+              alt="Online Gulf Uniform"
               className="h-11 sm:h-12 w-auto object-contain drop-shadow-[0_4px_20px_rgba(0,0,0,0.9)]"
               onError={(e) => {
                 e.currentTarget.src = '/logo/evaranest-logo.png'

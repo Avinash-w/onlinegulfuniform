@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Modal, Button } from '../admin/ui.jsx'
 import { useStore } from '../store/StoreContext.jsx'
 import { userById } from '../store/selectors.js'
-import { apiPost, apiPatch, apiPut, apiDelete } from '../lib/api.js'
+import { apiGet, apiPost, apiPatch, apiPut, apiDelete } from '../lib/api.js'
 
 export default function AccountSettings() {
   const { state, dispatch } = useStore()
@@ -63,8 +63,8 @@ export default function AccountSettings() {
     if (rawPin.length === 6) {
       setPincodeLoading(true)
       try {
-        const res = await fetch(`https://api.postalpincode.in/pincode/${rawPin}`)
-        const data = await res.json()
+        const json = await apiGet(`/pincode/${rawPin}`)
+        const data = json.data?.postOffices
         if (data && data[0] && data[0].Status === 'Success' && data[0].PostOffice?.length > 0) {
           const offices = data[0].PostOffice
           const po = offices[0]

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useLanguage } from '../context/LanguageContext'
 import { useStore } from '../store/StoreContext.jsx'
 import { siteSettings, storefrontNav, userById } from '../store/selectors.js'
 import { ChevronDown, Close, User, Whatsapp } from './icons'
@@ -12,6 +13,7 @@ export default function MobileMenu({ open, onClose }) {
   const currentUser = userById(state, state.currentUserId)
   const isCustomer = currentUser && currentUser.role === 'Customer'
   const [expanded, setExpanded] = useState(null)
+  const { lang, setLang, languages, t } = useLanguage()
 
   return (
     <>
@@ -33,6 +35,30 @@ export default function MobileMenu({ open, onClose }) {
           </button>
         </div>
 
+        {/* Mobile Language Selector */}
+        <div className="border-b border-line bg-[#EFF4FF]/60 px-4 py-3">
+          <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[#0B2545]/60">
+            {t('selectLanguage')}
+          </p>
+          <div className="grid grid-cols-3 gap-1.5">
+            {languages.map((l) => (
+              <button
+                key={l.code}
+                type="button"
+                onClick={() => setLang(l.code)}
+                className={`flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold transition-colors ${
+                  lang === l.code
+                    ? 'bg-[#1D4ED8] text-white shadow-xs'
+                    : 'border border-line bg-white text-[#0B2545] hover:bg-slate-50'
+                }`}
+              >
+                <span>{l.flag}</span>
+                <span className="truncate">{l.native}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
         <nav className="flex-1 overflow-y-auto py-2">
           {nav.map((item) =>
             item.children ? (
@@ -43,13 +69,13 @@ export default function MobileMenu({ open, onClose }) {
                     onClick={onClose}
                     className="label-caps font-bold text-ink hover:text-[#1D4ED8]"
                   >
-                    {item.label}
+                    {t(item.label)}
                   </Link>
                   <button
                     type="button"
                     className="p-1 text-graphite hover:text-[#1D4ED8]"
                     onClick={() => setExpanded((e) => (e === item.label ? null : item.label))}
-                    aria-label={`Toggle ${item.label}`}
+                    aria-label={`Toggle ${t(item.label)}`}
                   >
                     <ChevronDown
                       className={`h-4 w-4 transition-transform ${
@@ -67,7 +93,7 @@ export default function MobileMenu({ open, onClose }) {
                         onClick={onClose}
                         className="block px-6 py-2 text-[12px] text-slate-700 hover:text-[#1D4ED8] hover:bg-white"
                       >
-                        {c.label}
+                        {t(c.label)}
                       </Link>
                     ))}
                   </div>
@@ -80,7 +106,7 @@ export default function MobileMenu({ open, onClose }) {
                 onClick={onClose}
                 className="label-caps block border-b border-line/70 px-4 py-3.5 font-bold hover:text-[#1D4ED8]"
               >
-                {item.label}
+                {t(item.label)}
               </Link>
             )
           )}
@@ -102,7 +128,7 @@ export default function MobileMenu({ open, onClose }) {
               ) : (
                 <User className="h-4 w-4 shrink-0" />
               )}
-              <span>{isCustomer ? 'MY ACCOUNT' : 'LOG IN'}</span>
+              <span>{isCustomer ? t('myAccount') : t('logIn')}</span>
             </Link>
             <a
               href={site.whatsapp || 'https://api.whatsapp.com/send/?phone=971501234567'}
@@ -110,14 +136,17 @@ export default function MobileMenu({ open, onClose }) {
               rel="noreferrer"
               className="flex items-center gap-2 py-2"
             >
-              <Whatsapp className="h-4 w-4 text-[#25D366]" /> WHATSAPP QUOTATION
+              <Whatsapp className="h-4 w-4 text-[#25D366]" /> {t('whatsappQuotation')}
             </a>
             <Link to="/track" onClick={onClose} className="block py-2">
-              TRACK ORDER
+              {t('trackOrder')}
             </Link>
             <Link to="/policies/contact-information" onClick={onClose} className="block py-2">
-              CONTACT US
+              {t('contactUs')}
             </Link>
+            <p className="pt-3 text-[11px] text-slate-500">
+              {t('currencyAedOnly')}
+            </p>
           </div>
         </nav>
       </aside>

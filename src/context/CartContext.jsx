@@ -5,23 +5,32 @@ const CartContext = createContext(null)
 
 function cartReducer(state, action) {
   switch (action.type) {
-    case 'hydrate':
-      return Array.isArray(action.lines) ? action.lines : []
     case 'add': {
       const notePart = action.item.customNote ? `-${action.item.customNote.trim()}` : ''
-      const key = `${action.item.handle}-${action.item.size}${notePart}`
-      const existing = state.find((l) => l.key === key)
+      const optionPart = [
+        action.item.variantId || action.item.size,
+        action.item.color || '',
+        action.item.fragrance || '',
+      ].join('-')
+      const key = `${action.item.handle}-${optionPart}${notePart}`
+      const existing = state.find((line) => line.key === key)
       if (existing) {
-        return state.map((l) => (l.key === key ? { ...l, qty: l.qty + 1 } : l))
+        return state.map((line) =>
+          line.key === key ? { ...line, qty: Number(line.qty) + 1 } : line
+        )
       }
       return [...state, { ...action.item, key, qty: 1 }]
     }
     case 'qty':
       return state
-        .map((l) => (l.key === action.key ? { ...l, qty: Math.max(0, l.qty + action.delta) } : l))
-        .filter((l) => l.qty > 0)
+        .map((line) =>
+          line.key === action.key
+            ? { ...line, qty: Math.max(0, Number(line.qty) + Number(action.delta)) }
+            : line
+        )
+        .filter((line) => line.qty > 0)
     case 'remove':
-      return state.filter((l) => l.key !== action.key)
+      return state.filter((line) => line.key !== action.key)
     case 'clear':
       return []
     default:

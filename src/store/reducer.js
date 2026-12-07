@@ -63,6 +63,20 @@ export function reducer(state, action) {
     case 'catalog/removeVariant':
       return { ...state, variants: state.variants.filter((v) => v.id !== action.id) }
 
+    case 'catalog/replaceProductVariants': {
+      const handlesToRemove = new Set(
+        [action.productHandle, action.previousHandle].filter(Boolean)
+      )
+      const nextVariants = Array.isArray(action.variants) ? action.variants : []
+      return {
+        ...state,
+        variants: [
+          ...state.variants.filter((v) => !handlesToRemove.has(v.productHandle)),
+          ...nextVariants,
+        ],
+      }
+    }
+
     // ------------------------------------------------------------- products
     case 'product/create': {
       const p = action.product
@@ -466,7 +480,7 @@ export function reducer(state, action) {
           : state.payments,
         orders: state.orders.map((o) =>
           o.id === orderId
-            ? touch(o, fully ? 'Full refund raised' : 'Partial refund raised', `₹${safe} — ${reason}`)
+            ? touch(o, fully ? 'Full refund raised' : 'Partial refund raised', `AED ${safe} — ${reason}`)
             : o
         ),
       }

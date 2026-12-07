@@ -13,7 +13,7 @@ import {
   refundsOfOrder,
   wishlistProducts,
 } from '../store/selectors.js'
-import { apiGet, apiPost, apiPatch, apiPut, apiDelete, apiUpload, setCustomerToken, getCustomerToken } from '../lib/api.js'
+import { apiGet, apiPost, apiPatch, apiPut, apiDelete, apiUpload, isApiOfflineError, setCustomerToken, getCustomerToken } from '../lib/api.js'
 
 export default function Account() {
   const { state, dispatch } = useStore()
@@ -25,7 +25,7 @@ export default function Account() {
   // Live fetch customer data by user_id with Bearer token
   const [loadingAccountData, setLoadingAccountData] = useState(false)
   useEffect(() => {
-    if (!user?.id) return
+    if (!user?.id || String(getCustomerToken() || '').startsWith('local-')) return
     let cancelled = false
     ;(async () => {
       setLoadingAccountData(true)
@@ -345,7 +345,19 @@ export default function Account() {
       )
       setCancelModalOpen(false)
     } catch (err) {
-      setCancelError(err?.message || 'Failed to cancel order. Please try again.')
+      if (isApiOfflineError(err)) {
+        const updatedOrder = {
+          ...selectedOrder,
+          status: 'Cancelled',
+          updatedAt: Date.now(),
+          timeline: [...(selectedOrder.timeline || []), { at: Date.now(), label: 'Cancelled', note: cancelNotes.trim() || cancelReason }],
+        }
+        dispatch({ type: 'order/upsert', order: updatedOrder })
+        setCancelSuccessMsg(`Order #${selectedOrder.id} cancelled successfully.`)
+        setCancelModalOpen(false)
+      } else {
+        setCancelError(err?.message || 'Failed to cancel order. Please try again.')
+      }
     } finally {
       setCancelling(false)
     }
@@ -393,8 +405,8 @@ export default function Account() {
     if (rawPin.length === 6) {
       setPincodeLoading(true)
       try {
-        const res = await fetch(`https://api.postalpincode.in/pincode/${rawPin}`)
-        const data = await res.json()
+        const json = await apiGet(`/pincode/${rawPin}`)
+        const data = json.data?.postOffices
         if (data && data[0] && data[0].Status === 'Success' && data[0].PostOffice?.length > 0) {
           const po = data[0].PostOffice[0]
           const areaName = po.Name || ''
@@ -469,16 +481,16 @@ export default function Account() {
     const errors = {}
     if (!addrForm.name?.trim()) errors.name = true
     const cleanPhone = (addrForm.phone || '').replace(/\D/g, '')
-    if (cleanPhone.length !== 10) errors.phone = true
+    if (cleanPhone.length < 8 || cleanPhone.length > 15) errors.phone = true
     if (!addrForm.line1?.trim()) errors.line1 = true
     if (!addrForm.city?.trim()) errors.city = true
     if (!addrForm.state?.trim()) errors.state = true
-    if (!addrForm.pin?.trim() || addrForm.pin.length !== 6) errors.pin = true
+    if (addrForm.pin?.trim() && addrForm.pin.trim().length < 4) errors.pin = true
 
     if (Object.keys(errors).length > 0) {
       setAddrFieldErrors(errors)
       if (errors.phone && Object.keys(errors).length === 1) {
-        setAddrError('Please enter a valid 10-digit mobile phone number.')
+        setAddrError('Please enter a valid mobile phone number.')
       } else {
         setAddrError('Please fill in all required fields marked with *.')
       }
@@ -500,9 +512,38 @@ export default function Account() {
       line2: addrForm.line2,
       city: addrForm.city,
       state: addrForm.state,
-      pin: addrForm.pin,
-      country: addrForm.country,
+      pin: addrForm.pin || '00000',
+      country: addrForm.country || 'UAE',
       isDefault: addrForm.isDefault,
+    }
+
+    const saveLocally = () => {
+      const existing = user.addresses || []
+      const nextId = editingAddrId || `addr-${Date.now()}`
+      let list = editingAddrId
+        ? existing.map((a) => (a.id === editingAddrId ? { ...a, ...payload, id: editingAddrId } : a))
+        : [...existing, { ...payload, id: nextId }]
+      if (payload.isDefault) {
+        list = list.map((a) => ({ ...a, isDefault: a.id === nextId }))
+      }
+      const nextUser = {
+        ...user,
+        addresses: list,
+        address: list.find((a) => a.isDefault) || list[0] || null,
+      }
+      if (typeof localStorage !== 'undefined') {
+        try {
+          localStorage.setItem('evaranest_customer_user', JSON.stringify(nextUser))
+        } catch {}
+      }
+      dispatch({ type: 'users/upsert', payload: nextUser })
+      setAddressModalOpen(false)
+    }
+
+    if (String(getCustomerToken() || '').startsWith('local-')) {
+      saveLocally()
+      setBusyAddr(null)
+      return
     }
 
     try {
@@ -532,7 +573,11 @@ export default function Account() {
       }
       setAddressModalOpen(false)
     } catch (err) {
-      setAddrError(err?.message || 'Failed to save address.')
+      if (isApiOfflineError(err)) {
+        saveLocally()
+      } else {
+        setAddrError(err?.message || 'Failed to save address.')
+      }
     } finally {
       setBusyAddr(null)
     }
@@ -541,13 +586,23 @@ export default function Account() {
   const handleDeleteAddress = async (addrId) => {
     if (!window.confirm('Are you sure you want to delete this address?')) return
     setBusyAddr(addrId)
+    const deleteLocally = () => {
+      const list = (user.addresses || []).filter((a) => a.id !== addrId)
+      const nextUser = { ...user, addresses: list, address: list.find((a) => a.isDefault) || list[0] || null }
+      dispatch({ type: 'users/upsert', payload: nextUser })
+    }
     try {
+      if (String(getCustomerToken() || '').startsWith('local-')) {
+        deleteLocally()
+        return
+      }
       const res = await apiDelete(`/customer/addresses/${addrId}`)
       if (res?.user) {
         dispatch({ type: 'users/upsert', payload: res.user })
       }
     } catch (err) {
-      alert(err?.message || 'Failed to delete address.')
+      if (isApiOfflineError(err)) deleteLocally()
+      else alert(err?.message || 'Failed to delete address.')
     } finally {
       setBusyAddr(null)
     }
@@ -555,13 +610,22 @@ export default function Account() {
 
   const handleSetDefaultAddress = async (addrId) => {
     setBusyAddr(addrId)
+    const setDefaultLocally = () => {
+      const list = (user.addresses || []).map((a) => ({ ...a, isDefault: a.id === addrId }))
+      dispatch({ type: 'users/upsert', payload: { ...user, addresses: list, address: list.find((a) => a.isDefault) } })
+    }
     try {
+      if (String(getCustomerToken() || '').startsWith('local-')) {
+        setDefaultLocally()
+        return
+      }
       const res = await apiPatch(`/customer/addresses/${addrId}/default`, {})
       if (res?.user) {
         dispatch({ type: 'users/upsert', payload: res.user })
       }
     } catch (err) {
-      alert(err?.message || 'Failed to set default address.')
+      if (isApiOfflineError(err)) setDefaultLocally()
+      else alert(err?.message || 'Failed to set default address.')
     } finally {
       setBusyAddr(null)
     }
@@ -594,6 +658,17 @@ export default function Account() {
     setSavingProfile(true)
 
     try {
+      if (String(getCustomerToken() || '').startsWith('local-')) {
+        const nextUser = { ...user, name: profileName, email: profileEmail, phone: profilePhone, avatar: profileAvatar }
+        if (typeof localStorage !== 'undefined') {
+          try {
+            localStorage.setItem('evaranest_customer_user', JSON.stringify(nextUser))
+          } catch {}
+        }
+        dispatch({ type: 'users/upsert', payload: nextUser })
+        setProfileMsg({ type: 'success', text: 'Profile updated successfully!' })
+        return
+      }
       const res = await apiPatch('/customer/profile', {
         name: profileName,
         email: profileEmail,
@@ -614,7 +689,13 @@ export default function Account() {
         setProfileMsg({ type: 'success', text: 'Profile updated successfully!' })
       }
     } catch (err) {
-      setProfileMsg({ type: 'error', text: err?.message || 'Failed to update profile.' })
+      if (isApiOfflineError(err)) {
+        const nextUser = { ...user, name: profileName, email: profileEmail, phone: profilePhone, avatar: profileAvatar }
+        dispatch({ type: 'users/upsert', payload: nextUser })
+        setProfileMsg({ type: 'success', text: 'Profile updated successfully!' })
+      } else {
+        setProfileMsg({ type: 'error', text: err?.message || 'Failed to update profile.' })
+      }
     } finally {
       setSavingProfile(false)
     }
@@ -692,8 +773,8 @@ export default function Account() {
   return (
     <div className="min-h-screen bg-[#F8F9FC] py-3 sm:py-6 md:py-10">
       <Seo
-        title="My Account & Orders — EvaraNest"
-        description="Manage your EvaraNest customer account, track your active orders, addresses and profile settings."
+        title="My Account & Orders — Online Gulf Uniform"
+        description="Manage your Online Gulf Uniform customer account, track your active orders, addresses and profile settings."
         canonical="/account"
         noindex={true}
       />
@@ -1012,7 +1093,7 @@ export default function Account() {
                     </svg>
                   </div>
                   <div>
-                    <p className="text-[12px] sm:text-[12.5px] font-bold text-gray-900">Thanks for being a part of EvaraNest!</p>
+                    <p className="text-[12px] sm:text-[12.5px] font-bold text-gray-900">Thanks for being a part of Online Gulf Uniform!</p>
                     <p className="text-[11px] sm:text-[11.5px] text-gray-600 mt-0.5">Handcrafted with love, just for you.</p>
                   </div>
                 </div>

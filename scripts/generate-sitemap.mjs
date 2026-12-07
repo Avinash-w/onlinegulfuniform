@@ -91,7 +91,7 @@ for (const p of products) {
   for (const img of images) {
     imgTags += `\n    <image:image>
       <image:loc>${img.startsWith('http') ? img : `${DOMAIN}${img}`}</image:loc>
-      <image:title><![CDATA[${p.title} - Luxury Handmade Candle by EvaraNest]]></image:title>
+      <image:title><![CDATA[${p.title} - Luxury Handmade Candle by Online Gulf Uniform]]></image:title>
     </image:image>`
   }
 

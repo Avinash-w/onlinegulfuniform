@@ -44,4 +44,15 @@ class Validator
         }
         return null;
     }
+
+    public static function slugify(string $value, int $maxLength = 140): string
+    {
+        $slug = strtolower(trim($value));
+        $slug = preg_replace('/[^a-z0-9]+/', '-', $slug) ?? '';
+        $slug = trim($slug, '-');
+        if ($maxLength > 0 && strlen($slug) > $maxLength) {
+            $slug = rtrim(substr($slug, 0, $maxLength), '-');
+        }
+        return $slug;
+    }
 }

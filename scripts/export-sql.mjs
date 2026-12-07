@@ -8,7 +8,7 @@ const schema2 = readFileSync(join(root, 'api', 'sql', 'schema_phase2.sql'), 'utf
 const seed = JSON.parse(readFileSync(join(root, 'api', 'data', 'seed.json'), 'utf-8'))
 
 let out = `-- =======================================================\n`
-out += `-- EvaraNest Complete Database Export for Hostinger\n`
+out += `-- Online Gulf Uniform Complete Database Export for Hostinger\n`
 out += `-- Domain: https://evaranest.braintechtools.xyz/\n`
 out += `-- For direct import in Hostinger phpMyAdmin\n`
 out += `-- =======================================================\n\n`
@@ -68,7 +68,7 @@ out += '\n'
 out += `-- Seed Data: Products & Images & Variants\n`
 for (const p of seed.products || []) {
   const payload = JSON.stringify(p)
-  out += `INSERT INTO products (handle, title, short_description, description, price, compare_at, rating, reviews, brand, status, product_type, kind, category, sku, featured, sold_out, payload) VALUES (${esc(p.handle)}, ${esc(p.title)}, ${esc(p.shortDescription || null)}, ${esc(p.description || null)}, ${p.price || 0}, ${p.compareAt || 'NULL'}, ${p.rating || 0}, ${p.reviews || 0}, ${esc(p.brand || 'EvaraNest')}, ${esc(p.status || 'active')}, ${esc(p.productType || 'candle')}, ${esc(p.kind || 'lifestyle')}, ${esc(p.category || null)}, ${esc(p.sku || null)}, ${p.featured ? 1 : 0}, ${p.soldOut ? 1 : 0}, ${esc(payload)});\n`
+  out += `INSERT INTO products (handle, title, short_description, description, price, compare_at, rating, reviews, brand, status, product_type, kind, category, sku, featured, sold_out, payload) VALUES (${esc(p.handle)}, ${esc(p.title)}, ${esc(p.shortDescription || null)}, ${esc(p.description || null)}, ${p.price || 0}, ${p.compareAt || 'NULL'}, ${p.rating || 0}, ${p.reviews || 0}, ${esc(p.brand || 'Online Gulf Uniform')}, ${esc(p.status || 'active')}, ${esc(p.productType || 'candle')}, ${esc(p.kind || 'lifestyle')}, ${esc(p.category || null)}, ${esc(p.sku || null)}, ${p.featured ? 1 : 0}, ${p.soldOut ? 1 : 0}, ${esc(payload)});\n`
   for (let i = 0; i < (p.images || []).length; i++) {
     out += `INSERT INTO product_images (product_handle, url, sort_order) VALUES (${esc(p.handle)}, ${esc(p.images[i])}, ${i});\n`
   }

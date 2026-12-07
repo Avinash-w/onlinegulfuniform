@@ -177,7 +177,7 @@ return [
     'smtp_user' => 'rehanshi.in@gmail.com',
     'smtp_pass' => 'vlvt jgku xfzn mxeh',
     'mail_from_email' => 'rehanshi.in@gmail.com',
-    'mail_from_name' => 'EvaraNest Lifestyle',
+    'mail_from_name' => 'Online Gulf Uniform Lifestyle',
     'smtp_timeout' => 15,
 ];
 `

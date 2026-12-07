@@ -1,4 +1,4 @@
--- EvaraNest: minimum order amount + "Shop for ₹999 & get free shipping" messaging.
+-- Online Gulf Uniform: minimum order amount + "Shop for ₹999 & get free shipping" messaging.
 -- Run once on the server database (phpMyAdmin → SQL). Products are NOT touched.
 -- Back up first:  CREATE TABLE content_blocks_backup AS SELECT * FROM content_blocks;
 

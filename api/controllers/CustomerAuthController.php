@@ -90,13 +90,46 @@ class CustomerAuthController
             return;
         }
 
-        $name = trim((string) ($body['name'] ?? ''));
+        $name = (string) ($body['name'] ?? '');
+
+        if ($challenge) {
+            db()->prepare('DELETE FROM otp_challenges WHERE id = ?')->execute([$challenge['id']]);
+        }
+        db()->prepare('DELETE FROM otp_challenges WHERE LOWER(TRIM(email)) = ?')->execute([$email]);
+
+        self::respondWithCustomerSession($email, $name);
+    }
+
+    /**
+     * Direct email login/signup without OTP verification.
+     */
+    public static function directLogin(): void
+    {
+        $body = request_json();
+        $errors = Validator::requireFields($body, ['email']);
+        $email = strtolower(trim((string) ($body['email'] ?? '')));
+        if ($err = Validator::email($email)) {
+            $errors['email'] = $err;
+        }
+        if ($errors) {
+            Response::validation($errors);
+        }
+
+        $name = (string) ($body['name'] ?? '');
+        self::respondWithCustomerSession($email, $name);
+    }
+
+    /**
+     * Finds or creates a customer account for the given email and emits a session token.
+     */
+    private static function respondWithCustomerSession(string $email, string $rawName = ''): void
+    {
+        $name = trim($rawName);
         if ($name === '') {
             $parts = explode('@', $email);
             $name = ucwords(str_replace(['.', '_', '-'], ' ', $parts[0] ?? 'Customer'));
         }
 
-        // Check if user already exists
         $checkStmt = db()->prepare("SELECT * FROM users WHERE LOWER(TRIM(email)) = ? LIMIT 1");
         $checkStmt->execute([$email]);
         $existingUser = $checkStmt->fetch();
@@ -116,11 +149,6 @@ class CustomerAuthController
             $userRow->execute([$id]);
             $user = $userRow->fetch();
         }
-
-        if ($challenge) {
-            db()->prepare('DELETE FROM otp_challenges WHERE id = ?')->execute([$challenge['id']]);
-        }
-        db()->prepare('DELETE FROM otp_challenges WHERE LOWER(TRIM(email)) = ?')->execute([$email]);
 
         $token = Auth::issueToken($user['id']);
         $addresses = Auth::loadAddresses($user['id']);

@@ -27,6 +27,7 @@ class EnquiryController
             message TEXT NULL,
             status ENUM('New', 'Contacted', 'In Progress', 'Completed', 'Cancelled') NOT NULL DEFAULT 'New',
             notes TEXT NULL,
+            deleted_at DATETIME NULL,
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             INDEX idx_enq_status (status),
@@ -35,6 +36,7 @@ class EnquiryController
 
         try {
             db()->exec($sql);
+            db()->exec('ALTER TABLE custom_enquiries ADD COLUMN IF NOT EXISTS deleted_at DATETIME NULL');
             self::$tableChecked = true;
         } catch (Throwable $e) {
             error_log('[EnquiryController ensureTable] ' . $e->getMessage());
@@ -253,7 +255,7 @@ class EnquiryController
             <body>
               <div class='container'>
                 <div class='header'>
-                  <h1>EvaraNest Custom Enquiry</h1>
+                  <h1>Online Gulf Uniform Custom Enquiry</h1>
                   <p>A new bespoke/bulk product inquiry has been received</p>
                 </div>
                 <div class='content'>
@@ -292,13 +294,13 @@ class EnquiryController
                   " : "") . "
 
                   <div class='actions'>
-                    <a class='btn' href='https://api.whatsapp.com/send?phone=" . preg_replace('/[^0-9]/', '', $data['phone']) . "&text=" . urlencode("Hi {$data['name']}, thank you for your enquiry with EvaraNest regarding {$data['occasion']}.") . "' target='_blank'>
+                    <a class='btn' href='https://api.whatsapp.com/send?phone=" . preg_replace('/[^0-9]/', '', $data['phone']) . "&text=" . urlencode("Hi {$data['name']}, thank you for your enquiry with Online Gulf Uniform regarding {$data['occasion']}.") . "' target='_blank'>
                       Chat on WhatsApp
                     </a>
                   </div>
                 </div>
                 <div class='footer'>
-                  EvaraNest Candles & Home Fragrance Atelier — Automated Notification
+                  Online Gulf Uniform — Automated Notification
                 </div>
               </div>
             </body>
@@ -308,7 +310,7 @@ class EnquiryController
             $headers = [
                 'MIME-Version: 1.0',
                 'Content-type: text/html; charset=utf-8',
-                'From: EvaraNest <no-reply@evaranest.in>',
+                'From: Online Gulf Uniform <no-reply@evaranest.in>',
             ];
             if (!empty($data['email'])) {
                 $headers[] = 'Reply-To: ' . $data['email'];
@@ -318,7 +320,7 @@ class EnquiryController
 
             // Also send confirmation to customer if email is provided
             if (!empty($data['email'])) {
-                $custSubject = "We received your custom enquiry — EvaraNest";
+                $custSubject = "We received your custom enquiry — Online Gulf Uniform";
                 $custBody = "
                 <!DOCTYPE html>
                 <html>
@@ -327,14 +329,14 @@ class EnquiryController
                     <h2 style='color: #4849E8; margin-top: 0;'>Thank You, {$data['name']}!</h2>
                     <p>We have received your custom order request for <strong>{$data['occasion']}</strong> ({$data['quantity']}).</p>
                     <p>Our team is reviewing your requirements and will reach out to you on WhatsApp / email shortly with tailored details and pricing.</p>
-                    <p style='margin-top: 25px; font-size: 13px; color: #777;'>Warm regards,<br><strong>Team EvaraNest</strong><br>Handmade with care</p>
+                    <p style='margin-top: 25px; font-size: 13px; color: #777;'>Warm regards,<br><strong>Team Online Gulf Uniform</strong><br>Handmade with care</p>
                   </div>
                 </body>
                 </html>";
                 $custHeaders = [
                     'MIME-Version: 1.0',
                     'Content-type: text/html; charset=utf-8',
-                    'From: EvaraNest <hello@evaranest.in>',
+                    'From: Online Gulf Uniform <hello@evaranest.in>',
                 ];
                 @mail($data['email'], $custSubject, $custBody, implode("\r\n", $custHeaders));
             }

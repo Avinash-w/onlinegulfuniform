@@ -23,7 +23,7 @@ class Mailer
         
         $smtpEnabled = !empty($config['smtp_enabled']) || !empty($config['smtp_host']);
         $fromEmail = $config['mail_from_email'] ?? $config['smtp_user'] ?? 'no-reply@evaranest.com';
-        $fromName = $config['mail_from_name'] ?? 'EvaraNest Lifestyle';
+        $fromName = $config['mail_from_name'] ?? 'Online Gulf Uniform Lifestyle';
 
         if (empty($textContent)) {
             $textContent = strip_tags(preg_replace('/<br\s*\/?>/i', "\n", $htmlContent));
@@ -59,7 +59,7 @@ class Mailer
         $user = $config['smtp_user'] ?? '';
         $pass = $config['smtp_pass'] ?? '';
         $fromEmail = $config['mail_from_email'] ?? $user;
-        $fromName = $config['mail_from_name'] ?? 'EvaraNest Lifestyle';
+        $fromName = $config['mail_from_name'] ?? 'Online Gulf Uniform Lifestyle';
         $timeout = (int) ($config['smtp_timeout'] ?? 6);
 
         $remoteHost = ($encryption === 'ssl' ? 'ssl://' : '') . $host;
@@ -155,7 +155,7 @@ class Mailer
             "To: {$encodedToName} <{$toEmail}>",
             "Subject: {$encodedSubject}",
             "Message-ID: <" . time() . '.' . bin2hex(random_bytes(6)) . "@evaranest.com>",
-            "X-Mailer: EvaraNest Luxury Engine 3.0",
+            "X-Mailer: Online Gulf Uniform 3.0",
             "MIME-Version: 1.0",
         ];
 
@@ -385,8 +385,8 @@ class Mailer
         $isPaid = ($payment['status'] ?? '') === 'Paid' || (($order['status'] ?? '') === 'Confirmed' && ($payment['method'] ?? '') !== 'COD');
 
         $subject = $isPaid
-            ? "✨ Order Confirmed & Payment Received: #{$orderId} – EvaraNest"
-            : "🌿 Order Received: #{$orderId} – EvaraNest Lifestyle";
+            ? "✨ Order Confirmed & Payment Received: #{$orderId} – Online Gulf Uniform"
+            : "🌿 Order Received: #{$orderId} – Online Gulf Uniform Lifestyle";
 
         [$processedLines, $inlineImages] = self::processInlineImages($order['lines'] ?? []);
         $order['lines'] = $processedLines;
@@ -398,7 +398,7 @@ class Mailer
             'headline' => $isPaid ? 'Thank you for your order!' : 'We’ve received your order!',
             'subheadline' => $isPaid
                 ? "Your payment was successful and order <strong>#{$orderId}</strong> is now being hand-poured & carefully packed."
-                : "Thank you for shopping with EvaraNest! Your order <strong>#{$orderId}</strong> has been received and will be processed promptly.",
+                : "Thank you for shopping with Online Gulf Uniform! Your order <strong>#{$orderId}</strong> has been received and will be processed promptly.",
             'showInvoice' => $isPaid,
             'showTrackingBtn' => true,
         ]);
@@ -418,7 +418,7 @@ class Mailer
 
         $customerName = trim($order['customerName'] ?? $order['address']['name'] ?? 'Valued Customer');
         $orderId = $order['id'];
-        $subject = "🧾 Tax Invoice & Payment Receipt for Order #{$orderId} – EvaraNest";
+        $subject = "🧾 Tax Invoice & Payment Receipt for Order #{$orderId} – Online Gulf Uniform";
 
         [$processedLines, $inlineImages] = self::processInlineImages($order['lines'] ?? []);
         $order['lines'] = $processedLines;
@@ -451,7 +451,7 @@ class Mailer
         $carrier = $shipment['carrier'] ?? 'Delhivery / Bluedart';
         $awb = $shipment['awb'] ?? 'In transit';
 
-        $subject = "🚚 Your EvaraNest Order #{$orderId} Has Shipped!";
+        $subject = "🚚 Your Online Gulf Uniform Order #{$orderId} Has Shipped!";
 
         [$processedLines, $inlineImages] = self::processInlineImages($order['lines'] ?? []);
         $order['lines'] = $processedLines;
@@ -483,7 +483,7 @@ class Mailer
         $customerName = trim($order['customerName'] ?? $order['address']['name'] ?? 'Valued Customer');
         $orderId = $order['id'];
 
-        $subject = "✨ Delivered: Your EvaraNest Order #{$orderId} has arrived!";
+        $subject = "✨ Delivered: Your Online Gulf Uniform Order #{$orderId} has arrived!";
 
         [$processedLines, $inlineImages] = self::processInlineImages($order['lines'] ?? []);
         $order['lines'] = $processedLines;
@@ -518,7 +518,7 @@ class Mailer
         $payment = $order['_payment'] ?? null;
         $isPrepaid = ($payment['method'] ?? '') !== 'COD' && (($payment['status'] ?? '') === 'Paid' || ($payment['status'] ?? '') === 'Refund Pending' || ($payment['status'] ?? '') === 'Refunded');
 
-        $subject = "❌ Order Update: Your EvaraNest Order #{$orderId} has been cancelled";
+        $subject = "❌ Order Update: Your Online Gulf Uniform Order #{$orderId} has been cancelled";
 
         [$processedLines, $inlineImages] = self::processInlineImages($order['lines'] ?? []);
         $order['lines'] = $processedLines;
@@ -560,7 +560,7 @@ class Mailer
         $refundReason = $refund['reason'] ?? 'Order cancellation / Customer refund';
         $payMethod = $payment['method'] ?? $order['paymentMethod'] ?? 'Original Payment Method';
 
-        $subject = "💸 Refund Processed: ₹" . number_format($refundAmount, 2) . " for Order #{$orderId} – EvaraNest";
+        $subject = "💸 Refund Processed: ₹" . number_format($refundAmount, 2) . " for Order #{$orderId} – Online Gulf Uniform";
 
         [$processedLines, $inlineImages] = self::processInlineImages($order['lines'] ?? []);
         $order['lines'] = $processedLines;
@@ -595,7 +595,7 @@ class Mailer
             return false;
         }
 
-        $subject = "{$code} is your EvaraNest verification code";
+        $subject = "{$code} is your Online Gulf Uniform verification code";
         $modeLabel = $mode === 'login' ? 'Login' : ($mode === 'signup' ? 'Sign Up' : 'Verification');
 
         $html = self::renderOtpEmailTemplate($email, $code, $modeLabel);
@@ -760,7 +760,7 @@ class Mailer
                 <tr>
                   <td align="center">
                     <span style="font-size: 26px; font-weight: 800; letter-spacing: 4px; text-transform: uppercase; color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif; display: inline-block;">
-                      EVARANEST
+                      ONLINE GULF UNIFORM
                     </span>
                     <p style="margin: 6px 0 0; font-size: 10.5px; letter-spacing: 2.5px; text-transform: uppercase; color: #D2E94A; font-weight: 700;">
                       🕯️ ARTISANAL BOTANICAL CANDLES & HOME FRAGRANCES
@@ -952,7 +952,7 @@ class Mailer
           <tr>
             <td style="padding: 0 30px 25px;">
               <div style="background-color: #EEEDFC; border-radius: 14px; border: 1px solid #D2D3F8; border-left: 5px solid #4849E8; padding: 18px 22px;">
-                <p style="margin: 0 0 8px; font-size: 13.5px; font-weight: 700; color: #121124;">🕯️ Tips to Enjoy Your EvaraNest Candles:</p>
+                <p style="margin: 0 0 8px; font-size: 13.5px; font-weight: 700; color: #121124;">🕯️ Tips to Enjoy Your Online Gulf Uniform Candles:</p>
                 <ul style="margin: 0; padding-left: 18px; font-size: 12.5px; color: #4F4C68; line-height: 1.6;">
                   <li>Trim the wick to 1/4 inch before lighting each time for a clean, soot-free burn.</li>
                   <li>Allow the melt pool to reach all edges during the first burn to prevent tunneling.</li>
@@ -997,10 +997,10 @@ class Mailer
                 Need assistance with your order? Reply directly to this email or visit our store.
               </p>
               <p style="margin: 6px 0 0; font-size: 12.5px;">
-                <a href="' . htmlspecialchars($storeUrl) . '" style="color: #4849E8; text-decoration: none; font-weight: 700;">Explore More Fragrances at EvaraNest Store →</a>
+                <a href="' . htmlspecialchars($storeUrl) . '" style="color: #4849E8; text-decoration: none; font-weight: 700;">Explore More Fragrances at Online Gulf Uniform Store →</a>
               </p>
               <p style="margin: 14px 0 0; font-size: 10.5px; color: #73708A; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 600;">
-                © ' . date('Y') . ' EvaraNest Lifestyle. Handcrafted with Care.
+                © ' . date('Y') . ' Online Gulf Uniform Lifestyle. Handcrafted with Care.
               </p>
             </td>
           </tr>
@@ -1044,7 +1044,7 @@ class Mailer
           <tr>
             <td style="background-color: #121124; padding: 26px 30px; text-align: center; background-image: radial-gradient(circle at 50% 0%, #28263D 0%, #121124 100%);">
               <span style="font-size: 24px; font-weight: 800; letter-spacing: 4px; text-transform: uppercase; color: #FFFFFF; display: inline-block;">
-                EVARANEST
+                ONLINE GULF UNIFORM
               </span>
               <p style="margin: 5px 0 0; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: #D2E94A; font-weight: 700;">
                 ARTISANAL LUXURY & BOTANICAL FRAGRANCES
@@ -1086,10 +1086,10 @@ class Mailer
           <tr>
             <td style="background-color: #FAF7F2; padding: 20px 30px; text-align: center; border-top: 1px solid #E8E5DF;">
               <p style="margin: 0; font-size: 12.5px;">
-                <a href="' . htmlspecialchars($storeUrl) . '" style="color: #4849E8; text-decoration: none; font-weight: 700;">Visit EvaraNest Store →</a>
+                <a href="' . htmlspecialchars($storeUrl) . '" style="color: #4849E8; text-decoration: none; font-weight: 700;">Visit Online Gulf Uniform Store →</a>
               </p>
               <p style="margin: 10px 0 0; font-size: 10px; color: #73708A; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 600;">
-                © ' . date('Y') . ' EvaraNest Lifestyle. All rights reserved.
+                © ' . date('Y') . ' Online Gulf Uniform Lifestyle. All rights reserved.
               </p>
             </td>
           </tr>

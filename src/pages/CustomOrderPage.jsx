@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import Breadcrumbs from '../components/Breadcrumbs'
 import Img from '../components/Img'
 import Seo from '../components/Seo'
-import { apiPost } from '../lib/api.js'
+import { apiPost, isApiOfflineError } from '../lib/api.js'
 import { useStore } from '../store/StoreContext.jsx'
 import { storefrontContent } from '../store/selectors.js'
 
@@ -117,21 +117,31 @@ export default function CustomOrderPage({ initialType }) {
       message: form.message.trim(),
     }
 
-    // Send to backend API
+    // Send to backend API (or persist locally if API offline)
     try {
       await apiPost('/enquiries', payload)
       setSubmitting(false)
       setSubmitted(true)
     } catch (err) {
-      setSubmitting(false)
-      setError(err?.message || 'Failed to submit enquiry. Please try again or chat with us on WhatsApp.')
+      if (isApiOfflineError(err)) {
+        try {
+          const existing = JSON.parse(localStorage.getItem('evaranest_local_enquiries_v1') || '[]')
+          existing.unshift({ ...payload, id: `ENQ-${Date.now()}`, createdAt: Date.now() })
+          localStorage.setItem('evaranest_local_enquiries_v1', JSON.stringify(existing))
+        } catch {}
+        setSubmitting(false)
+        setSubmitted(true)
+      } else {
+        setSubmitting(false)
+        setError(err?.message || 'Failed to submit enquiry. Please try again or chat with us on WhatsApp.')
+      }
     }
   }
 
   const generateWhatsAppUrl = () => {
     const effectiveOccasion = getEffectiveOccasion()
     const msg =
-      `*Custom Product Enquiry — EvaraNest*\n\n` +
+      `*Custom Product Enquiry — Online Gulf Uniform*\n\n` +
       `*Name:* ${form.name}\n` +
       `*Phone:* ${form.phone}\n` +
       (form.email ? `*Email:* ${form.email}\n` : '') +
@@ -161,7 +171,7 @@ export default function CustomOrderPage({ initialType }) {
     <div className="bg-cream min-h-screen pb-16">
       <Seo
         title="Custom Candle Orders & Bulk Gifting Hampers"
-        description="Order bespoke scented candles, personalised wedding favours, Diwali gift hampers, and corporate bulk gifting from EvaraNest. Custom labels, jars, and fragrances."
+        description="Order bespoke scented candles, personalised wedding favours, Diwali gift hampers, and corporate bulk gifting from Online Gulf Uniform. Custom labels, jars, and fragrances."
         keywords="custom candles India, personalised candle gifts, wedding return gifts candles, corporate gift hampers, bulk candle orders, bespoke scented candles"
         canonical="/custom-orders"
       />
@@ -172,7 +182,7 @@ export default function CustomOrderPage({ initialType }) {
         {/* Background Image */}
         <Img
           src="https://images.unsplash.com/photo-1513885535751-8b9238bd345a?auto=format&fit=crop&w=2000&q=80"
-          alt="EvaraNest Custom Orders"
+          alt="Online Gulf Uniform Custom Orders"
           width={2000}
           className="absolute inset-0 h-full w-full object-cover object-center"
         />

@@ -1,4 +1,4 @@
--- Soft Delete Migration for EvaraNest (Juneberry)
+-- Soft Delete Migration for Online Gulf Uniform (Juneberry)
 USE evaranest;
 
 -- Categories

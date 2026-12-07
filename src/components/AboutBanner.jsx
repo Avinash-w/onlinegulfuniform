@@ -118,7 +118,7 @@ export default function AboutBanner() {
   const generateWhatsAppUrl = () => {
     const effectiveOccasion = getEffectiveOccasion()
     const msg =
-      `*Custom Product Enquiry — EvaraNest*\n\n` +
+      `*Custom Product Enquiry — Online Gulf Uniform*\n\n` +
       `*Name:* ${form.name}\n` +
       `*Phone:* ${form.phone}\n` +
       (form.email ? `*Email:* ${form.email}\n` : '') +
@@ -151,7 +151,7 @@ export default function AboutBanner() {
         {/* Background Image */}
         <Img
           src={aboutBanner.image}
-          alt="EvaraNest — handmade with care"
+          alt="Online Gulf Uniform — handmade with care"
           width={1800}
           className="absolute inset-0 h-full w-full object-cover object-center"
         />

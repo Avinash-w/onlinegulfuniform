@@ -68,8 +68,8 @@ content = content.replace(
     occasion: existingProduct.occasion || 'School Uniform',`
 )
 
-// Replace brand EvaraNest with Online Gulf Uniform
-content = content.replace(/brand: 'EvaraNest'/g, "brand: 'Online Gulf Uniform'")
+// Replace brand Online Gulf Uniform with Online Gulf Uniform
+content = content.replace(/brand: 'Online Gulf Uniform'/g, "brand: 'Online Gulf Uniform'")
 
 // Replace Step 1 specs in JSX
 content = content.replace(

@@ -58,6 +58,8 @@ export default function Products() {
   const [cat, setCat] = useState('All')
   const [page, setPage] = useState(1)
   const [editing, setEditing] = useState(null)
+  const [editError, setEditError] = useState('')
+  const [editFieldErrors, setEditFieldErrors] = useState({})
   const [archivingProduct, setArchivingProduct] = useState(null)
   const [saving, setSaving] = useState(false)
   const [rowBusy, setRowBusy] = useState(null)
@@ -89,7 +91,7 @@ export default function Products() {
   }, [rows, page])
 
   const save = async (form) => {
-    if (saving) return
+    if (saving || !editing) return
     const sizes = form.sizes.split(',').map((s) => s.trim()).filter(Boolean)
     let collections = form.collections.split(',').map((s) => s.trim()).filter(Boolean)
     if (form.subcategory && !collections.includes(form.subcategory)) {
@@ -106,44 +108,67 @@ export default function Products() {
         : undefined
 
     const patch = {
-      title: form.title,
+      title: form.title.trim(),
       price: Number(form.price),
       compareAt: Number(form.compareAt),
-      discount: Math.round((1 - Number(form.price) / Number(form.compareAt)) * 100) || 0,
+      discount: Number(form.compareAt) > Number(form.price)
+        ? Math.round((1 - Number(form.price) / Number(form.compareAt)) * 100)
+        : 0,
       color: form.color,
       category: form.category,
-      kind: 'lifestyle',
-      productType: form.productType || 'candle',
+      kind: form.kind || 'uniforms',
+      productType: form.productType || 'uniform',
+      fit: form.fit || '',
+      gender: form.gender || '',
+      sleeve: form.sleeve || '',
+      careInstructions: form.careInstructions || form.care || '',
       sizes,
       collections,
-      shortDescription: form.shortDescription || undefined,
-      material: form.waxType || form.material || undefined,
-      waxType: form.waxType || form.material || undefined,
+      shortDescription: form.shortDescription || '',
+      material: (form.material || '').trim(),
       scent: form.fragrance || form.scent || undefined,
       fragrance: form.fragrance || form.scent || undefined,
       burnTime: form.burnTime || undefined,
-      occasion: form.occasion || undefined,
-      sku: form.sku || undefined,
-      weight: form.weight || undefined,
-      dimensions: form.dimensions || undefined,
+      occasion: form.occasion || '',
+      sku: form.sku || '',
+      weight: form.weight || '',
+      dimensions: form.dimensions || '',
       candleType: form.candleType || undefined,
       scentNotes,
     }
 
     setSaving(true)
+    setEditError('')
+    setEditFieldErrors({})
     try {
-      const json = await apiPatch(`/products/${editing.handle}`, { product: patch }, { auth: true })
-      const product = json.data?.product
+      const previousHandle = editing.handle
+      const json = await apiPatch(`/products/${encodeURIComponent(previousHandle)}`, { product: patch }, { auth: true })
+      const product = json.data?.product ?? patch
+      const variants = json.data?.variants ?? product._variants
       dispatch({
         type: 'product/update',
-        handle: editing.handle,
-        patch: product ?? patch,
+        handle: previousHandle,
+        patch: product,
         fromApi: true,
       })
+      if (Array.isArray(variants)) {
+        dispatch({
+          type: 'catalog/replaceProductVariants',
+          productHandle: product.handle || previousHandle,
+          previousHandle,
+          variants,
+        })
+      }
       notify(json.message || 'Product updated successfully.')
       setEditing(null)
     } catch (err) {
-      notify(err.message || 'Unable to save the product.')
+      const apiErrs = err?.errors && typeof err.errors === 'object' ? err.errors : null
+      if (apiErrs) {
+        setEditFieldErrors(apiErrs)
+        setEditError(Object.entries(apiErrs).map(([k, v]) => `${k}: ${v}`).join(' · '))
+      } else {
+        setEditError(err.message || 'Unable to save the product.')
+      }
     } finally {
       setSaving(false)
     }
@@ -154,7 +179,7 @@ export default function Products() {
     const p = archivingProduct
     setRowBusy(p.handle)
     try {
-      const json = await apiDelete(`/products/${p.handle}`, { auth: true })
+      const json = await apiDelete(`/products/${encodeURIComponent(p.handle)}`, { auth: true })
       dispatch({ type: 'product/delete', handle: p.handle, keepVariants: true })
       notify(json.message || 'Product archived successfully.')
       setArchivingProduct(null)
@@ -169,9 +194,16 @@ export default function Products() {
     if (rowBusy) return
     setRowBusy(handle)
     try {
-      const json = await apiPost(`/products/${handle}/restore`, {}, { auth: true })
+      const json = await apiPost(`/products/${encodeURIComponent(handle)}/restore`, {}, { auth: true })
       const product = json.data?.product
       dispatch({ type: 'product/restore', handle, product })
+      if (Array.isArray(product?._variants)) {
+        dispatch({
+          type: 'catalog/replaceProductVariants',
+          productHandle: product.handle,
+          variants: product._variants,
+        })
+      }
       notify(json.message || 'Product restored successfully.')
     } catch (err) {
       notify(err.message || 'Unable to restore the product.')
@@ -405,7 +437,15 @@ export default function Products() {
           defaultCategory={defaultCategory}
           categories={managedCats}
           saving={saving}
-          onClose={() => !saving && setEditing(null)}
+          error={editError}
+          fieldErrors={editFieldErrors}
+          onClose={() => {
+            if (!saving) {
+              setEditing(null)
+              setEditError('')
+              setEditFieldErrors({})
+            }
+          }}
           onSave={save}
         />
       )}
@@ -425,7 +465,7 @@ export default function Products() {
   )
 }
 
-function ProductEditModal({ product, onClose, onSave, categories, defaultCategory, saving }) {
+function ProductEditModal({ product, onClose, onSave, categories, defaultCategory, saving, error, fieldErrors = {} }) {
   const [form, setForm] = useState({
     ...blank,
     ...product,
@@ -433,9 +473,9 @@ function ProductEditModal({ product, onClose, onSave, categories, defaultCategor
     subcategory: inferSubcategory(product, categories),
     sizes: (product.sizes ?? []).join(','),
     collections: (product.collections ?? []).join(','),
-    material: product.material ?? '',
+    material: product.material ?? product.waxType ?? '',
     scent: product.scent ?? '',
-    productType: product.productType ?? 'candle',
+    productType: product.productType ?? 'uniform',
     waxType: product.waxType ?? product.material ?? '',
     fragrance: product.fragrance ?? product.scent ?? '',
     burnTime: product.burnTime ?? '',
@@ -467,12 +507,12 @@ function ProductEditModal({ product, onClose, onSave, categories, defaultCategor
     <Modal open onClose={onClose} title="Edit product" wide>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="md:col-span-2">
-          <Field label="Title">
-            <Input value={form.title} onChange={set('title')} placeholder="Product name" disabled={saving} />
+          <Field label="Title" error={fieldErrors.title}>
+            <Input value={form.title} onChange={set('title')} error={fieldErrors.title} placeholder="Product name" disabled={saving} />
           </Field>
         </div>
-        <Field label="Price (₹)"><Input type="number" value={form.price} onChange={set('price')} disabled={saving} /></Field>
-        <Field label="Compare at (₹)"><Input type="number" value={form.compareAt} onChange={set('compareAt')} disabled={saving} /></Field>
+        <Field label="Price (AED)" error={fieldErrors.price}><Input type="number" value={form.price} onChange={set('price')} error={fieldErrors.price} disabled={saving} /></Field>
+        <Field label="Compare at (AED)" error={fieldErrors.compareAt}><Input type="number" value={form.compareAt} onChange={set('compareAt')} error={fieldErrors.compareAt} disabled={saving} /></Field>
         <Field label="Colour"><Input value={form.color} onChange={set('color')} disabled={saving} /></Field>
         <Field label="Category">
           <Select
@@ -535,6 +575,12 @@ function ProductEditModal({ product, onClose, onSave, categories, defaultCategor
           </Field>
         </div>
       </div>
+
+      {error && (
+        <p className="mt-4 rounded-lg bg-[#FDE8E8] px-3 py-2 text-[12px] font-medium text-sale" role="alert">
+          {error}
+        </p>
+      )}
 
       <div className="mt-6 flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose} disabled={saving}>Cancel</Button>

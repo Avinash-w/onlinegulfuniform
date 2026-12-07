@@ -385,66 +385,6 @@ class OrderController
         ]);
     }
 
-    private static function resolvePaymentMethodDetails(string $transactionId, string $fallbackMethod, string $fallbackNote): array
-    {
-        if (!preg_match('/^pay_[a-zA-Z0-9]+$/', $transactionId)) {
-            return ['method' => $fallbackMethod, 'note' => $fallbackNote];
-        }
-
-        try {
-            $env = file_exists(__DIR__ . '/../config/env.php') ? require __DIR__ . '/../config/env.php' : [];
-            $keyId = $env['razorpay_key_id'] ?? 'rzp_test_SYaRfW9FWD0rjc';
-            $keySecret = $env['razorpay_key_secret'] ?? '';
-
-            $ch = curl_init("https://api.razorpay.com/v1/payments/{$transactionId}");
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_USERPWD, "{$keyId}:{$keySecret}");
-            curl_setopt($ch, CURLOPT_TIMEOUT, 1);
-            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 1);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            $res = curl_exec($ch);
-            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-
-            if ($httpCode === 200 && $res) {
-                $data = json_decode($res, true);
-                if (!empty($data['method'])) {
-                    $m = strtolower($data['method']);
-                    if ($m === 'card') {
-                        $cardType = strtolower($data['card']['type'] ?? '');
-                        $network = $data['card']['network'] ?? 'Card';
-                        $last4 = $data['card']['last4'] ?? '';
-                        $methodName = $cardType === 'credit' ? 'Credit Card' : ($cardType === 'debit' ? 'Debit Card' : 'Card');
-                        $note = "Paid via {$network} {$methodName}" . ($last4 ? " (ending in {$last4})" : '') . " [{$transactionId}]";
-                        return ['method' => $methodName, 'note' => $note];
-                    }
-                    if ($m === 'upi') {
-                        $vpa = $data['vpa'] ?? '';
-                        $note = "Paid via UPI" . ($vpa ? " ({$vpa})" : '') . " [{$transactionId}]";
-                        return ['method' => 'UPI', 'note' => $note];
-                    }
-                    if ($m === 'netbanking') {
-                        $bank = $data['bank'] ?? '';
-                        $note = "Paid via Net Banking" . ($bank ? " ({$bank})" : '') . " [{$transactionId}]";
-                        return ['method' => 'Net Banking', 'note' => $note];
-                    }
-                    if ($m === 'wallet') {
-                        $wallet = $data['wallet'] ?? '';
-                        $note = "Paid via Wallet" . ($wallet ? " ({$wallet})" : '') . " [{$transactionId}]";
-                        return ['method' => 'Wallet', 'note' => $note];
-                    }
-                    if ($m === 'emi') {
-                        return ['method' => 'EMI', 'note' => "Paid via EMI [{$transactionId}]"];
-                    }
-                }
-            }
-        } catch (\Throwable $e) {
-            error_log('[Razorpay Method Fetch Error] ' . $e->getMessage());
-        }
-
-        return ['method' => $fallbackMethod, 'note' => $fallbackNote];
-    }
-
     public static function create(): void
     {
         $user = Auth::requireCustomer();
@@ -461,18 +401,18 @@ class OrderController
 
         $contact = $body['contact'];
         $address = $body['address'];
-        $method = $body['method'];
-        $payStatus = $body['payStatus'] ?? ($method === 'COD' ? 'Pending' : 'Paid');
-        $orderStatus = $body['orderStatus'] ?? ($method === 'COD' ? 'Pending' : 'Confirmed');
-        $transactionId = $body['transactionId'] ?? '—';
-        $note = $body['note'] ?? ($method === 'COD' ? 'Cash on delivery' : 'Paid online');
-
-        // Automatically resolve online payment method (Card / UPI / Netbanking / Wallet) from Razorpay
-        if ($method !== 'COD' && !empty($transactionId) && str_starts_with($transactionId, 'pay_')) {
-            $resolvedPayment = self::resolvePaymentMethodDetails($transactionId, $method, $note);
-            $method = $resolvedPayment['method'];
-            $note = $resolvedPayment['note'];
+        $requestedMethod = strtolower(trim((string) $body['method']));
+        if (!in_array($requestedMethod, ['stripe', 'cod'], true)) {
+            Response::validation(['method' => 'Choose Stripe or Cash on Delivery.']);
         }
+        $method = $requestedMethod === 'cod' ? 'COD' : 'Stripe';
+        $transactionId = trim((string) ($body['transactionId'] ?? ''));
+        if ($method === 'Stripe' && $transactionId === '') {
+            Response::validation(['transactionId' => 'A Stripe transaction is required.']);
+        }
+        $payStatus = $method === 'COD' ? 'Pending' : 'Paid';
+        $orderStatus = $method === 'COD' ? 'Pending' : 'Confirmed';
+        $note = $method === 'COD' ? 'Cash on Delivery order' : 'Paid via Stripe (' . $transactionId . ')';
 
         if (!empty($contact['phone'])) {
             $stmt = db()->prepare("UPDATE users SET phone = ? WHERE id = ? AND (phone IS NULL OR phone = '')");
@@ -490,12 +430,19 @@ class OrderController
             $handle = $l['productHandle'] ?? $l['handle'] ?? '';
             $size = $l['size'] ?? 'One size';
             $qty = max(1, (int) ($l['qty'] ?? 1));
-            $vStmt = db()->prepare(
-                'SELECT * FROM variants WHERE product_handle = ? AND size = ? LIMIT 1'
-            );
-            $vStmt->execute([$handle, $size]);
-            $variant = $vStmt->fetch();
-            if (!$variant) {
+            $variantId = trim((string) ($l['variantId'] ?? ''));
+            if ($variantId !== '') {
+                $vStmt = db()->prepare('SELECT * FROM variants WHERE id = ? AND product_handle = ? LIMIT 1');
+                $vStmt->execute([$variantId, $handle]);
+                $variant = $vStmt->fetch();
+            } else {
+                $vStmt = db()->prepare(
+                    'SELECT * FROM variants WHERE product_handle = ? AND size = ? LIMIT 1'
+                );
+                $vStmt->execute([$handle, $size]);
+                $variant = $vStmt->fetch();
+            }
+            if (!$variant && $variantId === '' && in_array($size, ['Standard', 'One size'], true)) {
                 $vStmt = db()->prepare('SELECT * FROM variants WHERE product_handle = ? LIMIT 1');
                 $vStmt->execute([$handle]);
                 $variant = $vStmt->fetch();
@@ -555,6 +502,9 @@ class OrderController
         }
 
         $total = max(0, $subtotal + $shipping - $discount);
+        if ($method === 'Stripe' && !PaymentController::verifyStripeIntent($transactionId, (int) round($total * 100))) {
+            Response::error('Stripe could not verify a successful payment for this order total.', 422);
+        }
         $id = self::nextOrderId();
         $at = time() * 1000;
         $timeline = [['at' => $at, 'label' => 'Order placed', 'note' => $note]];

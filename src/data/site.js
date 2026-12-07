@@ -1,73 +1,33 @@
-// ---------------------------------------------------------------------------
-// Global chrome: announcement bar, navigation, footer, static assets.
-// EvaraNest — Luxury Handmade Candles & Gifting
-// ---------------------------------------------------------------------------
+// Global storefront chrome for Online Gulf Uniform.
 
 export const assets = {
-  logo: '/logo.png',
-  placeholder: '/logo.png',
+  logo: '/logo/online-gulf-uniform-logo.jpg',
+  placeholder: '/logo/online-gulf-uniform-logo.jpg',
 }
 
 export const announcements = [
-  'SHOP FOR ₹999 & GET FREE SHIPPING',
-  'HAND-POURED IN SMALL BATCHES',
-  'GIFT WRAP AVAILABLE AT CHECKOUT',
-  'PERSONALISED CANDLES — MADE TO ORDER',
+  'SCHOOL UNIFORMS, PE KITS & WORKWEAR',
+  'SIZES FOR STUDENTS AND TEAMS',
+  'BULK AND INSTITUTIONAL ORDERS WELCOME',
+  'DELIVERY ACROSS UAE, GCC & INDIA',
 ]
 
-export const marqueeText = 'LIGHT UP YOUR MOMENTS'
+export const marqueeText = 'UNIFORMS READY FOR EVERY DAY'
 
 export const nav = [
-  {
-    label: 'HOME',
-    href: '/',
-  },
-  {
-    label: 'SHOP ALL',
-    href: '/collections/all-products',
-    children: [
-      { label: 'All Products', href: '/collections/all-products' },
-    ],
-  },
-  {
-    label: 'CANDLES',
-    href: '/collections/all-candles',
-    children: [
-      { label: 'All Candles', href: '/collections/all-candles' },
-      { label: 'Jar Candles', href: '/collections/jar-candles' },
-      { label: 'Decorative Candles', href: '/collections/decorative-candles' },
-      { label: 'Festive Candles', href: '/collections/festive-candles' },
-      { label: 'Tealights', href: '/collections/tealights' },
-    ],
-  },
-  {
-    label: 'HOME FRAGRANCE',
-    href: '/collections/home-fragrance',
-    children: [
-      { label: 'Wax Melts', href: '/collections/wax-melts' },
-      { label: 'Diffusers', href: '/collections/diffusers' },
-      { label: 'Diffuser Melts', href: '/collections/diffuser-melts' },
-    ],
-  },
-  {
-    label: 'BODY FRAGRANCE',
-    href: '/collections/body-fragrance',
-    children: [
-      { label: 'Solid Body Perfume', href: '/collections/solid-body-perfume' },
-      { label: 'Perfumed Sanitizers', href: '/collections/perfumed-sanitizers' },
-    ],
-  },
-  {
-    label: 'CUSTOM ORDERS',
-    href: '/collections/custom-orders',
-  },
+  { label: 'HOME', href: '/' },
+  { label: 'ALL PRODUCTS', href: '/collections/all-products' },
+  { label: 'BOYS', href: '/collections/boys' },
+  { label: 'GIRLS', href: '/collections/girls' },
+  { label: 'INDUSTRIAL UNIFORMS', href: '/collections/industrial-uniforms' },
+  { label: 'TRACK ORDER', href: '/track' },
+  { label: 'CONTACT US', href: '/policies/contact-information' },
 ]
 
 export const supportLinks = {
-  whatsapp:
-    'https://api.whatsapp.com/send/?phone=7046735536&text=Hi+EvaraNest&type=phone_number&app_absent=0',
+  whatsapp: 'https://api.whatsapp.com/send/?phone=918546063989&text=Hi+Online+Gulf+Uniform',
   returns: '/policies/refund-policy',
-  instagram: 'https://www.instagram.com/evaranest_candles/',
+  instagram: '',
 }
 
 export const footer = {
@@ -76,22 +36,18 @@ export const footer = {
       title: 'Shop',
       links: [
         { label: 'All Products', href: '/collections/all-products' },
-        { label: 'Candles', href: '/collections/all-candles' },
-        { label: 'Jar Candles', href: '/collections/jar-candles' },
-        { label: 'Home Fragrance', href: '/collections/home-fragrance' },
-        { label: 'Wax Melts', href: '/collections/wax-melts' },
-        { label: 'Body Fragrance', href: '/collections/body-fragrance' },
-        { label: 'Custom Orders', href: '/collections/custom-orders' },
-        { label: 'Hampers', href: '/collections/hampers' },
+        { label: 'Boys Uniforms', href: '/collections/boys' },
+        { label: 'Girls Uniforms', href: '/collections/girls' },
+        { label: 'Industrial Uniforms', href: '/collections/industrial-uniforms' },
       ],
     },
     {
       title: 'Company',
       links: [
-        { label: 'About EvaraNest', href: '/pages/about-us' },
+        { label: 'About Online Gulf Uniform', href: '/pages/about-us' },
+        { label: 'Work With Us', href: '/pages/work-with-us' },
         { label: 'Privacy Policy', href: '/policies/privacy-policy' },
         { label: 'Terms & Conditions', href: '/policies/terms-of-service' },
-        { label: 'Work with Us', href: '/pages/work-with-us' },
       ],
     },
     {
@@ -101,9 +57,8 @@ export const footer = {
         { label: 'Shipping Policy', href: '/policies/shipping-policy' },
         { label: 'Refund Policy', href: '/policies/refund-policy' },
         { label: 'Track Order', href: '/track' },
-        { label: 'Candle Care', href: '/pages/candle-care' },
       ],
     },
   ],
-  copyright: 'Copyright © EvaraNest',
+  copyright: 'Copyright © 2026 Online Gulf Uniform',
 }

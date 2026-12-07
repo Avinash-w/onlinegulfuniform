@@ -72,7 +72,7 @@ CREATE TABLE products (
   compare_at INT NULL,
   rating DECIMAL(3,2) NOT NULL DEFAULT 0,
   reviews INT NOT NULL DEFAULT 0,
-  brand VARCHAR(120) NOT NULL DEFAULT 'EvaraNest',
+  brand VARCHAR(120) NOT NULL DEFAULT 'Online Gulf Uniform',
   status VARCHAR(32) NOT NULL DEFAULT 'active',
   product_type VARCHAR(64) NOT NULL DEFAULT 'candle',
   kind VARCHAR(64) NOT NULL DEFAULT 'lifestyle',
@@ -109,11 +109,13 @@ CREATE TABLE variants (
   compare_at INT NULL,
   stock INT NOT NULL DEFAULT 0,
   low_stock_at INT NOT NULL DEFAULT 8,
+  deleted_at DATETIME NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_variants_product FOREIGN KEY (product_handle) REFERENCES products(handle) ON DELETE CASCADE ON UPDATE CASCADE,
   INDEX idx_variants_handle (product_handle),
-  INDEX idx_variants_stock (stock)
+  INDEX idx_variants_stock (stock),
+  INDEX idx_variants_deleted (deleted_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE content_blocks (

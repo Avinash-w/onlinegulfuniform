@@ -237,7 +237,7 @@ foreach ($seed['products'] ?? [] as $p) {
         isset($p['compareAt']) ? (int) $p['compareAt'] : null,
         (float) ($p['rating'] ?? 0),
         (int) ($p['reviews'] ?? 0),
-        $p['brand'] ?? 'EvaraNest',
+        $p['brand'] ?? 'Online Gulf Uniform',
         $p['status'] ?? 'active',
         $p['productType'] ?? 'candle',
         $p['kind'] ?? 'lifestyle',

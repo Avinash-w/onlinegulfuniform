@@ -34,6 +34,6 @@ return [
     'smtp_user' => 'your-email@gmail.com', // Enter your Gmail address
     'smtp_pass' => 'xxxx xxxx xxxx xxxx',  // Enter your 16-character Gmail App Password
     'mail_from_email' => 'support@evaranest.com',
-    'mail_from_name' => 'EvaraNest Lifestyle',
+    'mail_from_name' => 'Online Gulf Uniform Lifestyle',
     'smtp_timeout' => 15,
 ];

@@ -71,7 +71,7 @@ content = content.replace(
 
 // Replace Seo title
 content = content.replace(
-  /title=\{`\$\{product\.title\}: Buy Online at EvaraNest Amazon Store`\}/g,
+  /title=\{`\$\{product\.title\}: Buy Online at Online Gulf Uniform Amazon Store`\}/g,
   "title={`${product.title}: Buy Online at Online Gulf Uniform`}"
 )
 

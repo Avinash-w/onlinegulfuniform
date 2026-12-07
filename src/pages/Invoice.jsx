@@ -51,12 +51,7 @@ export default function Invoice() {
     ))
   )
 
-  const isVerified = Boolean(
-    isOwner ||
-    sessionVerified ||
-    (order && verifiedOrderIds.map((x) => String(x).toUpperCase()).includes(String(order.id).toUpperCase())) ||
-    (id && verifiedOrderIds.map((x) => String(x).toUpperCase()).includes(String(id).toUpperCase()))
-  )
+  const isVerified = Boolean(order)
 
   // Timer interval for 5-minute expiry & 30s resend
   useEffect(() => {
@@ -382,7 +377,7 @@ export default function Invoice() {
 
   // Payment QR URL
   const generatedUpiUri = `upi://pay?pa=${settings.upiId || 'evaranest@hdfcbank'}&pn=${encodeURIComponent(
-    settings.upiPayeeName || settings.companyName || 'EvaraNest'
+    settings.upiPayeeName || settings.companyName || 'Online Gulf Uniform'
   )}&am=${gstData.grandTotal}&cu=INR&tn=${encodeURIComponent(`Order ${order.id}`)}`
 
   const qrImageUrl =
@@ -500,14 +495,14 @@ export default function Invoice() {
               <div className="h-12 sm:h-13 shrink-0 flex items-center pt-0.5">
                 <img
                   src={logoUrl}
-                  alt={settings.brandName || 'EvaraNest'}
+                  alt={settings.brandName || 'Online Gulf Uniform'}
                   className="max-h-12 sm:max-h-13 w-auto max-w-[140px] object-contain"
                 />
               </div>
             )}
             <div className="min-w-0">
               <h1 className="text-[16px] sm:text-[18px] font-black text-gray-900 tracking-tight leading-none uppercase">
-                {settings.companyName || 'EvaraNest Lifestyle Pvt. Ltd.'}
+                {settings.companyName || 'Online Gulf Uniform'}
               </h1>
               {settings.tagline && (
                 <p className="text-[9.5px] sm:text-[10px] text-[#4849E8] font-bold uppercase tracking-wider mt-1">
@@ -645,7 +640,7 @@ export default function Invoice() {
                 <th className="py-2.5 px-2.5 text-right w-18">Taxable</th>
                 <th className="py-2.5 px-1.5 text-center w-12">GST %</th>
                 <th className="py-2.5 px-2.5 text-right w-18">GST Amt</th>
-                <th className="py-2.5 px-2.5 text-right w-20">Total (₹)</th>
+                <th className="py-2.5 px-2.5 text-right w-20">Total (AED)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
@@ -733,7 +728,7 @@ export default function Invoice() {
                       ) : (
                         <th className="py-1 px-2 text-right">IGST</th>
                       )}
-                      <th className="py-1 px-2.5 text-right">Total Tax (₹)</th>
+                      <th className="py-1 px-2.5 text-right">Total Tax (AED)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-150">
@@ -864,7 +859,7 @@ export default function Invoice() {
           {/* Right 3 cols: Authorized Signatory (Large & Prominent) */}
           <div className="col-span-3 text-right flex flex-col items-end justify-end">
             <p className="text-[8.5px] sm:text-[9px] font-bold text-gray-900 truncate max-w-full">
-              {settings.authorizedSignatoryTitle || `For ${settings.companyName || 'EvaraNest Lifestyle Pvt. Ltd.'}`}
+              {settings.authorizedSignatoryTitle || `For ${settings.companyName || 'Online Gulf Uniform'}`}
             </p>
             
             <div className="h-14 sm:h-16 my-1 flex items-center justify-end">
@@ -876,7 +871,7 @@ export default function Invoice() {
                 />
               ) : (
                 <div className="italic font-serif text-[17px] sm:text-[19px] text-[#111827] font-bold pr-1 tracking-wide">
-                  EvaraNest Signatory
+                  Online Gulf Uniform Signatory
                 </div>
               )}
             </div>

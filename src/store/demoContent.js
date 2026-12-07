@@ -35,8 +35,8 @@ const defaultPages = [
   {
     id: 'page-about-us',
     path: '/pages/about-us',
-    title: 'About EvaraNest',
-    body: 'EvaraNest is a luxury handmade candle atelier crafting soy wax, beeswax and signature scent collections for everyday warmth and thoughtful gifting.\n\nEvery pour is made in small batches in India — clean ingredients, gift-ready packaging, and fragrances composed to feel personal.',
+    title: 'About Online Gulf Uniform',
+    body: 'Online Gulf Uniform is a luxury handmade candle atelier crafting soy wax, beeswax and signature scent collections for everyday warmth and thoughtful gifting.\n\nEvery pour is made in small batches in India — clean ingredients, gift-ready packaging, and fragrances composed to feel personal.',
   },
   {
     id: 'page-work-with-us',
@@ -60,7 +60,7 @@ const defaultPages = [
     id: 'page-terms',
     path: '/policies/terms-of-service',
     title: 'Terms & Conditions',
-    body: 'By placing an order with EvaraNest you agree that product colours may vary slightly from screen to life, personalised items are final sale unless damaged, and delivery timelines are estimates subject to courier partners.',
+    body: 'By placing an order with Online Gulf Uniform you agree that product colours may vary slightly from screen to life, personalised items are final sale unless damaged, and delivery timelines are estimates subject to courier partners.',
   },
   {
     id: 'page-contact',
@@ -83,8 +83,8 @@ const defaultPages = [
 ]
 
 export const defaultInvoiceSettings = {
-  companyName: 'EvaraNest Lifestyle Pvt. Ltd.',
-  brandName: 'EvaraNest',
+  companyName: 'Online Gulf Uniform',
+  brandName: 'Online Gulf Uniform',
   tagline: 'Handmade Luxury Candles & Artisanal Fragrances',
   logo: '/logo/evaranest-logo.png',
   gstin: '07AAAAA0000A1Z5',
@@ -116,23 +116,23 @@ export const defaultInvoiceSettings = {
   
   // Bank & UPI Details
   bankName: 'HDFC Bank Ltd.',
-  accountHolder: 'EvaraNest Lifestyle Pvt. Ltd.',
+  accountHolder: 'Online Gulf Uniform',
   accountNumber: '50200012345678',
   ifscCode: 'HDFC0001234',
   branch: 'Okhla Phase-III, New Delhi',
   upiId: 'evaranest@hdfcbank',
-  upiPayeeName: 'EvaraNest Lifestyle',
+  upiPayeeName: 'Online Gulf Uniform Lifestyle',
   qrCodeType: 'auto', // 'auto' | 'custom'
   qrCodeUrl: '',
   showQrCode: true,
   
   // Authorized Signatory
   authorizedSignatoryName: 'Authorized Signatory',
-  authorizedSignatoryTitle: 'For EvaraNest Lifestyle Pvt. Ltd.',
+  authorizedSignatoryTitle: 'For Online Gulf Uniform',
   signatureUrl: '',
   
   // Notes & Terms
-  invoiceNotes: 'Thank you for shopping with EvaraNest! We hope our artisanal fragrances bring warmth and calm to your home.',
+  invoiceNotes: 'Thank you for shopping with Online Gulf Uniform! We hope our artisanal fragrances bring warmth and calm to your home.',
   termsAndConditions: '1. Goods once sold are covered under our 7-day return policy as per terms.\n2. All disputes are subject to New Delhi jurisdiction only.\n3. This is a computer-generated tax invoice and requires no physical signature.',
   
   // Toggles & Theme
@@ -165,7 +165,7 @@ export function buildStorefrontContent() {
     whyChoose: clone(whyChoose).map((w, i) => ({ id: `wc-${i + 1}`, ...w })),
 
     site: {
-      brandName: 'EvaraNest',
+      brandName: 'Online Gulf Uniform',
       logo: '/logo/evaranest-logo.png',
       freeShippingAt: 999,
       minOrderAmount: 500,
@@ -180,13 +180,13 @@ export function buildStorefrontContent() {
       ...clone(siteFooter),
       blurb:
         'Trendy handmade candles & home fragrance — soy wax, beeswax, luxury gifts and signature scents.',
-      newsletterTitle: 'Join our\nEvaraNest circle',
+      newsletterTitle: 'Join our\nOnline Gulf Uniform circle',
       newsletterDone: "You're in! Watch your inbox for new drops & offers.",
       spotUsLabel: 'Spot us on',
     },
 
     trustMarkers: [
-      { id: 'tm-1', icon: 'truck', title: 'Free Shipping', sub: 'On orders above ₹999' },
+      { id: 'tm-1', icon: 'truck', title: 'Free Shipping', sub: 'On orders above AED 999' },
       { id: 'tm-2', icon: 'refresh', title: 'Easy Returns', sub: '7-day hassle-free' },
       { id: 'tm-3', icon: 'star', title: 'Hand-Poured', sub: 'Small-batch quality' },
       { id: 'tm-4', icon: 'whatsapp', title: 'Easy Support', sub: 'We reply fast' },
@@ -204,7 +204,7 @@ export function buildStorefrontContent() {
         ctaHref: '/collections/best-sellers',
       },
       why: {
-        title: 'Why EvaraNest',
+        title: 'Why Online Gulf Uniform',
         subtitle:
           'Luxury handmade candles crafted to bring warmth, fragrance and elegance into every space.',
         primaryCta: { label: 'Shop Candles', href: '/collections/all-candles' },
@@ -217,12 +217,12 @@ export function buildStorefrontContent() {
       countdownLabel: 'Sale ends in',
       countdownMinutes: 10,
       countdownSeconds: 30,
-      shippingSubtitle: 'Free shipping on orders above ₹999',
+      shippingSubtitle: 'Free shipping on orders above AED 999',
       shippingDispatch: 'Orders leave our atelier within 1–2 business days.',
       shippingDelivery: 'Metros 2–4 days · Rest of India 3–6 days.',
       returnsSubtitle: '7-day returns on unused items',
       returnsBody:
-        'Items purchased from EvaraNest are eligible for return/exchange if returned unused within 7 days of delivery. Personalised candles are final sale unless damaged.',
+        'Items purchased from Online Gulf Uniform are eligible for return/exchange if returned unused within 7 days of delivery. Personalised candles are final sale unless damaged.',
       candleCare: clone(candleCare),
       manufacturer: clone(manufacturer),
     },
